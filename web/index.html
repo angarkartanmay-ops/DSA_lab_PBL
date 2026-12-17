@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CourseFlow</title>
+<link rel="stylesheet" href="style.css">
+<script>
+  try {
+    var t = localStorage.getItem('courseflow-theme');
+    if (t !== 'light' && t !== 'dark')
+      t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.dataset.theme = t;
+  } catch (e) {
+    document.documentElement.dataset.theme = 'light';
+  }
+</script>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-logo" viewBox="0 0 24 24"><path d="M4 5h7v5H4zM13 14h7v5h-7zM7.5 10v6.5H13" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-students" viewBox="0 0 20 20"><circle cx="10" cy="7" r="3.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M3.8 17c.6-3.3 3.1-5 6.2-5s5.6 1.7 6.2 5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></symbol>
+  <symbol id="i-catalog" viewBox="0 0 20 20"><path d="M4 3.5h10a2 2 0 0 1 2 2v11H6a2 2 0 0 1-2-2zM4 14.5a2 2 0 0 1 2-2h10M7.5 7h5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"/></symbol>
+  <symbol id="i-graph" viewBox="0 0 20 20"><circle cx="4.5" cy="10" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="15.5" cy="4.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><circle cx="15.5" cy="15.5" r="2.2" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M6.5 9l7-3.5M6.5 11l7 3.5" stroke="currentColor" stroke-width="1.6"/></symbol>
+  <symbol id="i-bench" viewBox="0 0 20 20"><path d="M3.5 16.5h13M5.5 13v-3M10 13V4.5M14.5 13V8" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
+  <symbol id="i-keys" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 6.5h1M7.5 6.5h1M11 6.5h1M5 9.5h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
+  <symbol id="i-reset" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
+  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5 4L2 7l3 3M2.5 7H10a3.5 3.5 0 0 1 0 7H7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.5v.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+</svg>
+
+<nav class="rail" aria-label="Main">
+  <div class="brand"><span class="brand-mark"><svg width="20" height="20"><use href="#i-logo"/></svg></span><span class="brand-name">CourseFlow</span></div>
+  <div class="rail-tabs" role="tablist" aria-orientation="vertical">
+    <button class="tab" role="tab" data-view="students" aria-selected="true"><svg width="18" height="18"><use href="#i-students"/></svg><span>Students</span><kbd>1</kbd></button>
+    <button class="tab" role="tab" data-view="catalog" aria-selected="false"><svg width="18" height="18"><use href="#i-catalog"/></svg><span>Catalog</span><kbd>2</kbd></button>
+    <button class="tab" role="tab" data-view="graph" aria-selected="false"><svg width="18" height="18"><use href="#i-graph"/></svg><span>Curriculum</span><kbd>3</kbd></button>
+    <button class="tab" role="tab" data-view="bench" aria-selected="false"><svg width="18" height="18"><use href="#i-bench"/></svg><span>Benchmark</span><kbd>4</kbd></button>
+  </div>
+  <dl class="rail-stats" id="summary"></dl>
+  <div class="rail-foot">
+    <div class="conn" id="conn" role="status" aria-live="polite"><span class="conn-dot"></span><span id="conn-text">Connecting</span></div>
+    <div class="rail-buttons">
+      <button class="rail-btn" id="btn-theme" aria-label="Switch theme" title="Switch theme (T)"><svg width="16" height="16"><use href="#i-moon" id="theme-icon"/></svg></button>
+      <button class="rail-btn" id="btn-help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><svg width="16" height="16"><use href="#i-keys"/></svg></button>
+      <button class="rail-btn" id="btn-reset" data-needs-server aria-label="Reset all data" title="Reset all data"><svg width="16" height="16"><use href="#i-reset"/></svg></button>
+    </div>
+  </div>
+</nav>
+
+<div class="shell">
+  <div class="banner" id="banner" role="alert" hidden>
+    <svg width="14" height="14" aria-hidden="true"><use href="#i-alert"/></svg>
+    <span>Server not responding. Retrying every 3 seconds; changes are paused.</span>
+  </div>
+  <main>
+    <section class="view view-students" id="view-students">
+      <aside class="list-col" aria-label="Students">
+        <div class="list-head">
+          <div class="head-row">
+            <h2>Students <span class="count" id="student-count">0</span></h2>
+            <button class="btn btn-primary btn-sm" id="btn-add-student" data-needs-server><svg width="12" height="12"><use href="#i-plus"/></svg>Add student</button>
+          </div>
+          <label class="search" for="student-q"><svg width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="student-q" placeholder="Search name or ID" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <div class="list-body" id="student-list"></div>
+      </aside>
+
+      <div class="work">
+        <div class="no-student" id="no-student" hidden>
+          <h1>No student selected</h1>
+          <p>Add a student to build their record and plan their semesters.</p>
+          <button class="btn btn-primary" data-add-student data-needs-server>Add student</button>
+        </div>
+        <div class="work-inner" id="work">
+          <header class="student-head" id="profile-head"></header>
+          <div class="subtabs" role="tablist" aria-label="Student">
+            <button role="tab" data-stab="plan" aria-selected="true">Semester plan</button>
+            <button role="tab" data-stab="register" aria-selected="false">This term</button>
+            <button role="tab" data-stab="record" aria-selected="false">Passed courses</button>
+            <button role="tab" data-stab="activity" aria-selected="false">Activity</button>
+          </div>
+
+          <div class="stab" id="stab-plan">
+            <div class="plan-bar">
+              <p class="plan-summary" id="plan-summary" aria-live="polite"></p>
+              <label class="field-inline" for="plan-max">Credits per term
+                <input id="plan-max" type="number" min="6" max="22" value="18"></label>
+              <button class="btn btn-primary" id="btn-auto" data-needs-server>Plan all courses <kbd>A</kbd></button>
+              <button class="btn btn-quiet" id="btn-clear-plan" data-needs-server>Clear plan</button>
+            </div>
+            <div id="plan-issues" aria-live="polite"></div>
+            <p class="hint">Drag a course into a term, or use the menu on each course. A course can only go after its prerequisites.</p>
+            <div class="plan-area">
+              <div class="pool" id="pool" data-term="0"></div>
+              <div class="board" id="board"></div>
+            </div>
+          </div>
+
+          <div class="stab" id="stab-register" hidden>
+            <div class="panel">
+              <h3>Register for a course</h3>
+              <div class="reg-row">
+                <div class="combo">
+                  <label class="search" for="reg-q"><svg width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg>
+                    <input id="reg-q" placeholder="Type a code or title, such as algo or CS3" autocomplete="off" spellcheck="false"
+                      role="combobox" aria-expanded="false" aria-controls="reg-options" aria-autocomplete="list"></label>
+                  <ul class="options" id="reg-options" role="listbox" hidden></ul>
+                </div>
+                <button class="btn btn-primary" id="btn-register" data-needs-server disabled>Register</button>
+              </div>
+              <p class="preview" id="reg-preview" aria-live="polite">Pick a course to see whether this student can take it.</p>
+              <h4>Can register now <span class="count" id="eligible-count">0</span></h4>
+              <div class="chips" id="eligible"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-title"><h3>Weekly timetable</h3><span class="hint">Click a class to drop it</span></div>
+              <div class="timetable" id="timetable" role="grid" aria-label="Weekly timetable"></div>
+            </div>
+            <div class="panel">
+              <div class="panel-title"><h3>Courses this term</h3><span class="hint" id="term-summary"></span></div>
+              <div id="enrolled-list"></div>
+            </div>
+          </div>
+
+          <div class="stab" id="stab-record" hidden>
+            <p class="hint">Tick the courses this student has already passed. A course can be ticked only after its prerequisites.</p>
+            <div class="record" id="record"></div>
+            <div class="panel danger-zone">
+              <div><h3>Remove this student</h3><p class="hint">Their seats go to the waitlists. This cannot be undone.</p></div>
+              <button class="btn btn-quiet" id="btn-remove" data-needs-server>Remove student</button>
+            </div>
+          </div>
+
+          <div class="stab" id="stab-activity" hidden>
+            <div class="panel"><div class="log" id="log" aria-live="polite"></div></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="view view-catalog" id="view-catalog" hidden>
+      <aside class="list-col" aria-label="Courses">
+        <div class="list-head">
+          <div class="head-row">
+            <h2>Courses</h2>
+            <button class="btn btn-primary btn-sm" id="btn-add-course" data-needs-server><svg width="12" height="12"><use href="#i-plus"/></svg>Add course</button>
+          </div>
+          <label class="search" for="course-q"><svg width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg>
+            <input id="course-q" placeholder="Search any word or code" autocomplete="off" spellcheck="false"></label>
+          <div class="seg" role="group" aria-label="Department" id="dept-filter">
+            <button data-dept="" aria-pressed="true">All</button><button data-dept="CS" aria-pressed="false">CS</button><button data-dept="MA" aria-pressed="false">MA</button><button data-dept="PH" aria-pressed="false">PH</button><button data-dept="EN" aria-pressed="false">EN</button>
+          </div>
+          <div class="seg" role="group" aria-label="Level" id="year-filter">
+            <button data-year="" aria-pressed="true">Any</button><button data-year="1" aria-pressed="false">100</button><button data-year="2" aria-pressed="false">200</button><button data-year="3" aria-pressed="false">300</button><button data-year="4" aria-pressed="false">400</button>
+          </div>
+          <p class="hint" id="catalog-how"></p>
+        </div>
+        <div class="list-body" id="course-list"></div>
+      </aside>
+      <div class="work"><div class="work-inner" id="course-detail"></div></div>
+    </section>
+
+    <section class="view page" id="view-graph" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Curriculum</h1>
+          <p>Each column is one level of Kahn's topological sort. Hover a course to see what it needs and what it opens.</p>
+        </div>
+        <div class="page-actions">
+          <span class="legend"><i class="lg lg-need"></i>Needed first <i class="lg lg-opens"></i>Opens next</span>
+          <button class="btn" id="btn-undo" data-needs-server disabled><svg width="13" height="13"><use href="#i-undo"/></svg>Undo last change</button>
+        </div>
+      </div>
+      <div class="graph-wrap" id="graph-wrap">
+        <canvas id="graph" tabindex="0" aria-label="Prerequisite graph"></canvas>
+        <div class="tooltip" id="graph-tip" hidden></div>
+      </div>
+    </section>
+
+    <section class="view page" id="view-bench" hidden>
+      <div class="page-head">
+        <div>
+          <h1>Benchmark</h1>
+          <p>Keys go in sorted order, the worst case for a plain search tree. Prefix search runs 2,000 queries over n titles.</p>
+        </div>
+        <div class="page-actions">
+          <label class="field-inline" for="bench-max">Up to
+            <select id="bench-max"><option value="4000">4,000 keys</option><option value="8000" selected>8,000 keys</option><option value="16000">16,000 keys</option></select></label>
+          <button class="btn btn-primary" id="btn-bench" data-needs-server>Run benchmark</button>
+        </div>
+      </div>
+      <div class="cards">
+        <div class="panel stat"><span class="hint">Tree height, largest n</span><span class="big" id="bc-height">--</span><span class="hint" id="bc-height-note">AVL against plain tree</span></div>
+        <div class="panel stat"><span class="hint">AVL against plain tree</span><span class="big" id="bc-tree">--</span><span class="hint" id="bc-tree-note">Inserts and lookups</span></div>
+        <div class="panel stat"><span class="hint">Trie against scanning titles</span><span class="big" id="bc-trie">--</span><span class="hint" id="bc-trie-note">Same matches, checked</span></div>
+      </div>
+      <div class="charts">
+        <figure class="panel chart-card"><figcaption><b>Tree height</b><span class="hint">levels against keys, log scales</span></figcaption><canvas id="chart-height"></canvas></figure>
+        <figure class="panel chart-card"><figcaption><b>Time</b><span class="hint">milliseconds against n, log scales</span></figcaption><canvas id="chart-time"></canvas></figure>
+      </div>
+      <div class="panel" id="bench-table"><p class="empty">No results yet. Choose a size and run the benchmark.</p></div>
+    </section>
+  </main>
+</div>
+
+<div class="modal" id="student-modal" role="dialog" aria-modal="true" aria-labelledby="sm-title" hidden>
+  <form class="modal-card wide" id="student-form" novalidate>
+    <h2 id="sm-title">Add student</h2>
+    <div class="row2">
+      <label class="field" for="sf-name">Full name <input id="sf-name" maxlength="47" autocomplete="off"></label>
+      <label class="field" for="sf-id">Student ID <input id="sf-id" maxlength="15" placeholder="Assigned automatically" autocomplete="off" spellcheck="false"></label>
+    </div>
+    <div class="field"><span id="sf-year-label">Year of study</span>
+      <div class="seg" role="group" aria-labelledby="sf-year-label" id="sf-year">
+        <button type="button" data-y="1" aria-pressed="true">Year 1</button><button type="button" data-y="2" aria-pressed="false">Year 2</button><button type="button" data-y="3" aria-pressed="false">Year 3</button><button type="button" data-y="4" aria-pressed="false">Year 4</button>
+      </div>
+    </div>
+    <div class="field">
+      <div class="head-row"><span>Courses already passed <span class="hint" id="sf-count"></span></span>
+        <span><button type="button" class="link" id="sf-typical">Tick the usual ones for this year</button><button type="button" class="link" id="sf-none">Clear</button></span></div>
+      <div class="picker" id="sf-courses"></div>
+    </div>
+    <p class="form-error" id="sf-error" role="alert" hidden></p>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-quiet" data-close>Cancel</button>
+      <button type="submit" class="btn btn-primary" data-needs-server>Add student</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal" id="course-modal" role="dialog" aria-modal="true" aria-labelledby="cm-title" hidden>
+  <form class="modal-card wide" id="course-form" novalidate>
+    <h2 id="cm-title">Add course</h2>
+    <div class="row2 narrow-first">
+      <label class="field" for="cf-code">Code <input id="cf-code" maxlength="5" placeholder="CS408" autocomplete="off" spellcheck="false"></label>
+      <label class="field" for="cf-title">Title <input id="cf-title" maxlength="63" autocomplete="off"></label>
+    </div>
+    <div class="row4">
+      <label class="field" for="cf-credits">Credits <input id="cf-credits" type="number" min="1" max="8" value="3"></label>
+      <label class="field" for="cf-capacity">Seats <input id="cf-capacity" type="number" min="1" max="300" value="30"></label>
+      <label class="field" for="cf-start">Starts <select id="cf-start"></select></label>
+      <label class="field" for="cf-hours">Hours <select id="cf-hours"><option>1</option><option>2</option><option>3</option></select></label>
+    </div>
+    <div class="field"><span id="cf-days-label">Days</span>
+      <div class="seg" role="group" aria-labelledby="cf-days-label" id="cf-days">
+        <button type="button" data-d="M" aria-pressed="false">Mon</button><button type="button" data-d="T" aria-pressed="false">Tue</button><button type="button" data-d="W" aria-pressed="false">Wed</button><button type="button" data-d="R" aria-pressed="false">Thu</button><button type="button" data-d="F" aria-pressed="false">Fri</button>
+      </div>
+    </div>
+    <div class="field"><span>Prerequisites</span><div class="picker short" id="cf-prereqs"></div></div>
+    <p class="form-error" id="cf-error" role="alert" hidden></p>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-quiet" data-close>Cancel</button>
+      <button type="submit" class="btn btn-primary" data-needs-server>Add course</button>
+    </div>
+  </form>
+</div>
+
+<div class="modal" id="confirm-modal" role="alertdialog" aria-modal="true" aria-labelledby="confirm-title" aria-describedby="confirm-text" hidden>
+  <div class="modal-card">
+    <h2 id="confirm-title">Confirm</h2>
+    <p id="confirm-text"></p>
+    <div class="modal-foot">
+      <button class="btn btn-quiet" id="confirm-no">Keep</button>
+      <button class="btn btn-danger" id="confirm-yes">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal" id="help-modal" role="dialog" aria-modal="true" aria-labelledby="help-title" hidden>
+  <div class="modal-card">
+    <h2 id="help-title">Keyboard shortcuts</h2>
+    <dl class="keys">
+      <dt><kbd>1</kbd> to <kbd>4</kbd></dt><dd>Students, Catalog, Curriculum, Benchmark</dd>
+      <dt><kbd>N</kbd></dt><dd>Add a student (or a course on Catalog)</dd>
+      <dt><kbd>P</kbd></dt><dd>Semester plan</dd>
+      <dt><kbd>R</kbd></dt><dd>Register for a course</dd>
+      <dt><kbd>A</kbd></dt><dd>Plan all remaining courses</dd>
+      <dt><kbd>J</kbd> / <kbd>K</kbd></dt><dd>Next or previous student or course</dd>
+      <dt><kbd>/</kbd></dt><dd>Search</dd>
+      <dt><kbd>U</kbd></dt><dd>Undo the last curriculum change</dd>
+      <dt><kbd>T</kbd></dt><dd>Switch theme</dd>
+      <dt><kbd>Esc</kbd></dt><dd>Close</dd>
+    </dl>
+    <div class="modal-foot"><button class="btn" data-close>Close</button></div>
+  </div>
+</div>
+
+<div class="toasts" id="toasts" aria-live="polite"></div>
+<script src="app.js"></script>
+</body>
+</html>
