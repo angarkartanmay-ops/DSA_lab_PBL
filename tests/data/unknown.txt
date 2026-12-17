@@ -1,0 +1,2 @@
+C|A1|Alpha|3|5|M|9|1
+S|X1|Test Student|1|ZZ999

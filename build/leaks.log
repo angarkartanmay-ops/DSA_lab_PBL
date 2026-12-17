@@ -1,0 +1,30 @@
+Loaded data/catalog.txt: 26 courses, 24 students
+Listening on http://127.0.0.1:8115
+Stopped.
+Process 8458 is not debuggable. Due to security restrictions, leaks can only show or save contents of readonly memory of restricted processes.
+
+Process:         courseflow [8458]
+Path:            /Users/USER/Desktop/*/courseflow
+Load Address:    0x102a18000
+Identifier:      courseflow
+Version:         0
+Code Type:       ARM64
+Platform:        macOS
+Parent Process:  leaks [8455]
+Target Type:     live task
+
+Date/Time:       2026-12-08 14:13:21.011 +0530
+Launch Time:     2026-12-08 14:13:10.861 +0530
+OS Version:      macOS 27.2.1 (26B131)
+Report Version:  7
+Analysis Tool:   /usr/bin/leaks
+
+Physical footprint:         5424K
+Physical footprint (peak):  5424K
+Idle exit:                  untracked
+----
+
+leaks Report Version: 4.0, multi-line stacks
+Process 8458: 188 nodes malloced for 15 KB
+Process 8458: 0 leaks for 0 total leaked bytes.
+

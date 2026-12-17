@@ -1,0 +1,1011 @@
+#include <math.h>
+#include <signal.h>
+#include <stdint.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <strings.h>
+
+#include "bench.h"
+#include "http.h"
+#include "json.h"
+#include "plan.h"
+#include "registry.h"
+
+typedef struct {
+    registry r;
+    const char *path;
+} app;
+
+static volatile sig_atomic_t stop_flag = 0;
+
+static void on_signal(int sig)
+{
+    (void)sig;
+    stop_flag = 1;
+}
+
+static const char *reason_key(int code)
+{
+    static const char *keys[] = { "ok", "no_student", "no_course", "completed", "enrolled", "waiting",
+                                  "prereq", "clash", "credits", "not_registered", "cycle", "self",
+                                  "exists", "no_edge", "no_undo", "capacity", "invalid", "duplicate",
+                                  "dependents", "not_passed", "term", "plan", "not_planned", "nomem" };
+    return code >= 0 && code <= R_NOMEM ? keys[code] : "error";
+}
+
+static int status_for(int code)
+{
+    switch (code) {
+    case R_NO_STUDENT: case R_NO_COURSE: return 404;
+    case R_COMPLETED: case R_ENROLLED: case R_WAITING: case R_EXISTS:
+    case R_NOT_REGISTERED: case R_NO_UNDO: case R_DUPLICATE: case R_DEPENDENTS:
+    case R_NOT_PASSED: case R_NOT_PLANNED: return 409;
+    case R_NOMEM: return 500;
+    default: return 422;
+    }
+}
+
+static int open_term(app *a)
+{
+    char err[256];
+    if (registry_init(&a->r) != 0 || registry_load(&a->r, a->path, err, sizeof err) != 0) {
+        fprintf(stderr, "%s\n", err);
+        return -1;
+    }
+    /* seed registrations are the starting state, not news */
+    list_free(&a->r.log, free);
+    a->r.log_seq = 0;
+    return 0;
+}
+
+static void codes(sbuf *b, const registry *r, const int *idx, int n)
+{
+    sb_putc(b, '[');
+    for (int i = 0; i < n; i++) {
+        if (i)
+            sb_putc(b, ',');
+        json_str(b, r->c[idx[i]].code);
+    }
+    sb_putc(b, ']');
+}
+
+static void write_course(sbuf *b, const registry *r, int c, const int *level)
+{
+    const course *co = &r->c[c];
+    char days[32];
+    days_text(co->days, days, sizeof days);
+    sb_puts(b, "{\"code\":");
+    json_str(b, co->code);
+    sb_puts(b, ",\"title\":");
+    json_str(b, co->title);
+    sb_printf(b, ",\"credits\":%d,\"capacity\":%d,\"enrolled\":%d,\"waiting\":%zu,\"daysMask\":%d,"
+                 "\"start\":%d,\"len\":%d,\"level\":%d,\"days\":",
+              co->credits, co->capacity, co->enrolled, co->waitlist.len, co->days, co->start, co->len,
+              level ? level[c] : 0);
+    json_str(b, days);
+    sb_puts(b, ",\"prereqs\":");
+    codes(b, r, r->g.pre[c].v, r->g.pre[c].n);
+    sb_putc(b, '}');
+}
+
+static int *levels(const registry *r)
+{
+    int *lv = malloc((size_t)(r->nc ? r->nc : 1) * sizeof *lv);
+    if (lv)
+        dag_levels(&r->g, lv);
+    return lv;
+}
+
+typedef struct {
+    sbuf *b;
+    const registry *r;
+    const int *level;
+    int year, first;
+} list_ctx;
+
+static void emit_course(const tree_node *n, void *p)
+{
+    list_ctx *x = p;
+    const course *co = &x->r->c[n->value];
+    if (x->year && (strlen(co->code) < 3 || co->code[2] != '0' + x->year))
+        return;
+    if (!x->first)
+        sb_putc(x->b, ',');
+    x->first = 0;
+    write_course(x->b, x->r, n->value, x->level);
+}
+
+/* No query: an in-order walk of the AVL tree, limited to a department's key
+ * range when one is given. With a query: trie matches, still in code order. */
+static void get_courses(app *a, const http_request *req, http_response *res)
+{
+    char q[96] = "", dept[8] = "", year[4] = "";
+    http_query_param(req->query, "q", q, sizeof q);
+    http_query_param(req->query, "dept", dept, sizeof dept);
+    http_query_param(req->query, "year", year, sizeof year);
+    int y = year[0] ? atoi(year) : 0;
+    if (y < 0 || y > 4 || strlen(dept) > 4) {
+        http_error(res, 422, "year must be 1 to 4 and dept at most 4 letters");
+        return;
+    }
+    int *lv = levels(&a->r);
+    sbuf *b = &res->body;
+    list_ctx x = { b, &a->r, lv, y, 1 };
+    res->status = 200;
+    sb_putc(b, '[');
+    if (q[0]) {
+        int *ids = malloc((size_t)(a->r.nc ? a->r.nc : 1) * sizeof *ids);
+        int n = ids ? registry_search(&a->r, q, ids, a->r.nc) : 0;
+        for (int i = 0; i < n; i++) {
+            tree_node fake = { a->r.c[ids[i]].code, ids[i], 1, NULL, NULL };
+            if (!dept[0] || strncmp(a->r.c[ids[i]].code, dept, strlen(dept)) == 0)
+                emit_course(&fake, &x);
+        }
+        free(ids);
+    } else {
+        char hi[8];
+        snprintf(hi, sizeof hi, "%s\x7f", dept);
+        tree_range(a->r.catalog, dept, hi, emit_course, &x);
+    }
+    sb_putc(b, ']');
+    free(lv);
+}
+
+static void write_people(sbuf *b, const registry *r, const int *who, int n, int with_pos)
+{
+    sb_putc(b, '[');
+    for (int i = 0; i < n; i++) {
+        const student *s = &r->s[who[i]];
+        sb_puts(b, i ? ",{\"id\":" : "{\"id\":");
+        json_str(b, s->id);
+        sb_puts(b, ",\"name\":");
+        json_str(b, s->name);
+        sb_printf(b, ",\"year\":%d", s->year);
+        if (with_pos)
+            sb_printf(b, ",\"position\":%d", i + 1);
+        sb_putc(b, '}');
+    }
+    sb_putc(b, ']');
+}
+
+static void get_course(app *a, int c, http_response *res)
+{
+    const registry *r = &a->r;
+    int *lv = levels(r);
+    int *buf = malloc((size_t)(r->ns + r->nc + 1) * sizeof *buf);
+    unsigned char *mark = malloc((size_t)r->nc + 1);
+    if (!lv || !buf || !mark) {
+        free(lv);
+        free(buf);
+        free(mark);
+        http_error(res, 500, "out of memory");
+        return;
+    }
+    sbuf *b = &res->body;
+    res->status = 200;
+    sb_puts(b, "{\"course\":");
+    write_course(b, r, c, lv);
+    sb_puts(b, ",\"unlocks\":");
+    codes(b, r, r->g.post[c].v, r->g.post[c].n);
+    int n = 0;
+    dag_ancestors(&r->g, c, mark);
+    for (int i = 0; i < r->nc; i++)
+        if (mark[i])
+            buf[n++] = i;
+    sb_puts(b, ",\"allPrereqs\":");
+    codes(b, r, buf, n);
+    n = 0;
+    for (int s = 0; s < r->ns; s++)
+        if (registry_is_enrolled(r, s, c))
+            buf[n++] = s;
+    sb_puts(b, ",\"roster\":");
+    write_people(b, r, buf, n, 0);
+    n = registry_waitlist(r, c, buf, 64);
+    sb_puts(b, ",\"waitlist\":");
+    write_people(b, r, buf, n, 1);
+    sb_putc(b, '}');
+    free(lv);
+    free(buf);
+    free(mark);
+}
+
+static void get_graph(app *a, http_response *res)
+{
+    const registry *r = &a->r;
+    int *lv = levels(r);
+    if (!lv) {
+        http_error(res, 500, "out of memory");
+        return;
+    }
+    sbuf *b = &res->body;
+    res->status = 200;
+    sb_puts(b, "{\"courses\":[");
+    for (int c = 0; c < r->nc; c++) {
+        sb_puts(b, c ? ",{\"code\":" : "{\"code\":");
+        json_str(b, r->c[c].code);
+        sb_puts(b, ",\"title\":");
+        json_str(b, r->c[c].title);
+        sb_printf(b, ",\"level\":%d,\"enrolled\":%d,\"capacity\":%d}", lv[c], r->c[c].enrolled, r->c[c].capacity);
+    }
+    sb_puts(b, "],\"edges\":[");
+    int first = 1;
+    for (int c = 0; c < r->nc; c++)
+        for (int i = 0; i < r->g.pre[c].n; i++) {
+            sb_printf(b, "%s[%d,%d]", first ? "" : ",", r->g.pre[c].v[i], c);
+            first = 0;
+        }
+    sb_printf(b, "],\"canUndo\":%s}", r->undo.len ? "true" : "false");
+    free(lv);
+}
+
+static int contains_ci(const char *hay, const char *needle)
+{
+    size_t n = strlen(needle);
+    for (; *hay; hay++)
+        if (strncasecmp(hay, needle, n) == 0)
+            return 1;
+    return n == 0;
+}
+
+static void get_students(app *a, const http_request *req, http_response *res)
+{
+    char q[64] = "";
+    http_query_param(req->query, "q", q, sizeof q);
+    sbuf *b = &res->body;
+    res->status = 200;
+    sb_putc(b, '[');
+    int first = 1;
+    for (int i = 0; i < a->r.ns; i++) {
+        const student *s = &a->r.s[i];
+        if (!s->active || (q[0] && !contains_ci(s->name, q) && !contains_ci(s->id, q)))
+            continue;
+        int waiting = 0;
+        for (int c = 0; c < a->r.nc; c++)
+            waiting += registry_wait_position(&a->r, i, c) > 0;
+        sb_puts(b, first ? "{\"id\":" : ",{\"id\":");
+        first = 0;
+        json_str(b, s->id);
+        sb_puts(b, ",\"name\":");
+        json_str(b, s->name);
+        int total = 0, passed = 0;
+        for (int c = 0; c < a->r.nc; c++) {
+            total += a->r.c[c].credits;
+            passed += s->done[c] ? a->r.c[c].credits : 0;
+        }
+        sb_printf(b, ",\"year\":%d,\"credits\":%d,\"enrolled\":%zu,\"waiting\":%d,\"passed\":%d,\"total\":%d}",
+                  s->year, s->credits, s->courses.len, waiting, passed, total);
+    }
+    sb_putc(b, ']');
+}
+
+/* "note" carries a non-fatal remark from the action that produced this reply,
+ * such as courses the auto-planner had to leave out. */
+static void get_student(app *a, int s, http_response *res, const char *note)
+{
+    static plan_issue issues[PLAN_ISSUES_MAX];
+    const registry *r = &a->r;
+    const student *st = &r->s[s];
+    int *lv = levels(r), *term = malloc((size_t)r->nc * sizeof *term), *buf = malloc((size_t)r->nc * sizeof *buf);
+    unsigned char *done = malloc((size_t)r->nc);
+    if (!lv || !term || !buf || !done) {
+        free(lv);
+        free(term);
+        free(buf);
+        free(done);
+        http_error(res, 500, "out of memory");
+        return;
+    }
+    sbuf *b = &res->body;
+    res->status = 200;
+    sb_puts(b, "{\"id\":");
+    json_str(b, st->id);
+    sb_puts(b, ",\"name\":");
+    json_str(b, st->name);
+    sb_printf(b, ",\"year\":%d,\"credits\":%d,\"maxCredits\":%d,\"note\":", st->year, st->credits, MAX_CREDITS);
+    json_str(b, note ? note : "");
+
+    int n = 0, total = 0, passed = 0, planned = 0, current = 0, loose = 0;
+    for (int c = 0; c < r->nc; c++) {
+        int cr = r->c[c].credits, taking = registry_is_enrolled(r, s, c);
+        total += cr;
+        if (st->done[c]) {
+            buf[n++] = c;
+            passed += cr;
+        } else if (taking) {
+            current += cr;
+        } else if (st->plan[c]) {
+            planned += cr;
+        } else {
+            loose += cr;
+        }
+    }
+    sb_puts(b, ",\"completed\":");
+    codes(b, r, buf, n);
+    sb_printf(b, ",\"progress\":{\"total\":%d,\"passed\":%d,\"current\":%d,\"planned\":%d,\"unplanned\":%d,"
+                 "\"lastTerm\":%d}", total, passed, current, planned, loose, plan_last_term(r, s));
+
+    sb_puts(b, ",\"enrolled\":[");
+    int first = 1;
+    for (const list_node *nd = st->courses.head; nd; nd = nd->next) {
+        if (!first)
+            sb_putc(b, ',');
+        first = 0;
+        write_course(b, r, (int)((intptr_t)nd->data - 1), lv);
+    }
+    sb_puts(b, "],\"waiting\":[");
+    first = 1;
+    for (int c = 0; c < r->nc; c++) {
+        int pos = registry_wait_position(r, s, c);
+        if (!pos)
+            continue;
+        sb_puts(b, first ? "{\"course\":" : ",{\"course\":");
+        first = 0;
+        write_course(b, r, c, lv);
+        sb_printf(b, ",\"position\":%d}", pos);
+    }
+
+    sb_printf(b, "],\"plan\":{\"maxTerms\":%d,\"terms\":[", MAX_TERMS);
+    int last = plan_last_term(r, s);
+    for (int t = 1; t <= last; t++) {
+        sb_printf(b, "%s{\"term\":%d,\"credits\":%d,\"courses\":[", t > 1 ? "," : "", t, plan_term_credits(r, s, t));
+        first = 1;
+        for (int c = 0; c < r->nc; c++) {
+            if (st->plan[c] != t)
+                continue;
+            if (!first)
+                sb_putc(b, ',');
+            first = 0;
+            write_course(b, r, c, lv);
+        }
+        sb_puts(b, "]}");
+    }
+
+    /* "soonest" is Kahn's earliest term ignoring clashes and credit limits */
+    for (int c = 0; c < r->nc; c++)
+        done[c] = st->done[c] || registry_is_enrolled(r, s, c);
+    dag_plan(&r->g, done, term);
+    sb_puts(b, "],\"unplanned\":[");
+    first = 1;
+    for (int c = 0; c < r->nc; c++) {
+        if (done[c] || st->plan[c] || registry_wait_position(r, s, c))
+            continue;
+        int blocked[MISSING_MAX], nb;
+        int min = plan_min_term(r, s, c, blocked, MISSING_MAX, &nb);
+        if (!first)
+            sb_putc(b, ',');
+        first = 0;
+        sb_puts(b, "{\"course\":");
+        write_course(b, r, c, lv);
+        sb_printf(b, ",\"soonest\":%d,\"minTerm\":%d,\"blockedBy\":", term[c], min);
+        codes(b, r, blocked, nb);
+        sb_putc(b, '}');
+    }
+
+    sb_puts(b, "],\"issues\":[");
+    int ni = plan_issues(r, s, issues, PLAN_ISSUES_MAX);
+    for (int i = 0; i < ni; i++) {
+        char text[200];
+        plan_issue_text(r, &issues[i], text, sizeof text);
+        sb_printf(b, "%s{\"term\":%d,\"course\":", i ? "," : "", issues[i].term);
+        if (issues[i].course >= 0)
+            json_str(b, r->c[issues[i].course].code);
+        else
+            sb_puts(b, "null");
+        sb_puts(b, ",\"text\":");
+        json_str(b, text);
+        sb_putc(b, '}');
+    }
+    sb_puts(b, "]},\"eligible\":");
+    n = 0;
+    for (int c = 0; c < r->nc; c++) {
+        reg_result chk;
+        if (registry_check(r, s, c, &chk) == R_OK)
+            buf[n++] = c;
+    }
+    codes(b, r, buf, n);
+    sb_putc(b, '}');
+    free(lv);
+    free(term);
+    free(buf);
+    free(done);
+}
+
+static json_value *body_object(const http_request *req, http_response *res)
+{
+    char err[128], msg[192];
+    json_value *v = json_parse(req->body, req->body_len, err, sizeof err);
+    if (!v) {
+        snprintf(msg, sizeof msg, "invalid JSON: %s", err);
+        http_error(res, 400, msg);
+        return NULL;
+    }
+    if (v->type != J_OBJ) {
+        json_free(v);
+        http_error(res, 400, "request body must be a JSON object");
+        return NULL;
+    }
+    return v;
+}
+
+static int get_int(const json_value *o, const char *key, int lo, int hi, int *out)
+{
+    double v;
+    if (json_get_num(o, key, &v) != 0 || v != floor(v) || v < lo || v > hi)
+        return -1;
+    *out = (int)v;
+    return 0;
+}
+
+static void reg_error(const registry *r, http_response *res, const reg_result *rr)
+{
+    sbuf *b = &res->body;
+    res->status = status_for(rr->code);
+    b->len = 0;
+    sb_puts(b, "{\"error\":");
+    char msg[200];
+    if (rr->code == R_CLASH && rr->clash >= 0) {
+        char days[32];
+        const course *o = &r->c[rr->clash];
+        days_text(o->days, days, sizeof days);
+        snprintf(msg, sizeof msg, "timetable clash with %s (%s %02d:00)", o->code, days, o->start);
+    } else if (rr->code == R_PREREQ) {
+        size_t used = (size_t)snprintf(msg, sizeof msg, "prerequisites not passed:");
+        for (int i = 0; i < rr->nmissing && used < sizeof msg; i++)
+            used += (size_t)snprintf(msg + used, sizeof msg - used, "%s %s", i ? "," : "", r->c[rr->missing[i]].code);
+    } else {
+        snprintf(msg, sizeof msg, "%s", registry_strerror(rr->code));
+    }
+    json_str(b, msg);
+    sb_puts(b, ",\"reason\":");
+    json_str(b, reason_key(rr->code));
+    sb_puts(b, ",\"missing\":");
+    codes(b, r, rr->missing, rr->nmissing);
+    sb_puts(b, ",\"clash\":");
+    if (rr->clash >= 0)
+        json_str(b, r->c[rr->clash].code);
+    else
+        sb_puts(b, "null");
+    sb_putc(b, '}');
+}
+
+static int pick(app *a, const json_value *body, http_response *res, int *s, int *c)
+{
+    *s = registry_student(&a->r, json_get_str(body, "student"));
+    *c = registry_course(&a->r, json_get_str(body, "course"));
+    if (*s < 0 || *c < 0) {
+        http_error(res, 404, *s < 0 ? "unknown student" : "unknown course");
+        return -1;
+    }
+    return 0;
+}
+
+static void post_register(app *a, const json_value *body, http_response *res, int dry_run)
+{
+    int s, c;
+    if (pick(a, body, res, &s, &c) != 0)
+        return;
+    reg_result rr;
+    int rc = dry_run ? registry_check(&a->r, s, c, &rr) : registry_register(&a->r, s, c, &rr);
+    if (rc != R_OK) {
+        reg_error(&a->r, res, &rr);
+        return;
+    }
+    const course *co = &a->r.c[c];
+    int full = co->enrolled >= co->capacity;
+    res->status = 200;
+    if (dry_run)
+        sb_printf(&res->body, "{\"ok\":true,\"wouldWait\":%s,\"waiting\":%zu}", full ? "true" : "false",
+                  co->waitlist.len);
+    else
+        sb_printf(&res->body, "{\"status\":\"%s\",\"position\":%d,\"enrolled\":%d,\"capacity\":%d}",
+                  rr.waitlisted ? "waitlisted" : "enrolled", rr.position, co->enrolled, co->capacity);
+}
+
+static void post_drop(app *a, const json_value *body, http_response *res)
+{
+    int s, c;
+    if (pick(a, body, res, &s, &c) != 0)
+        return;
+    drop_result d;
+    if (registry_drop(&a->r, s, c, &d) != R_OK) {
+        http_error(res, status_for(d.code), registry_strerror(d.code));
+        return;
+    }
+    sbuf *b = &res->body;
+    res->status = 200;
+    sb_printf(b, "{\"left\":\"%s\",\"promoted\":", d.was_waiting ? "waitlist" : "seat");
+    if (d.promoted >= 0) {
+        sb_puts(b, "{\"id\":");
+        json_str(b, a->r.s[d.promoted].id);
+        sb_puts(b, ",\"name\":");
+        json_str(b, a->r.s[d.promoted].name);
+        sb_putc(b, '}');
+    } else {
+        sb_puts(b, "null");
+    }
+    sb_puts(b, ",\"skipped\":[");
+    for (int i = 0; i < d.nskipped; i++) {
+        sb_puts(b, i ? ",{\"name\":" : "{\"name\":");
+        json_str(b, a->r.s[d.skipped[i]].name);
+        sb_puts(b, ",\"reason\":");
+        json_str(b, registry_strerror(d.skip_reason[i]));
+        sb_putc(b, '}');
+    }
+    sb_puts(b, "]}");
+}
+
+static void post_prereq(app *a, const json_value *body, http_response *res)
+{
+    int c = registry_course(&a->r, json_get_str(body, "course"));
+    int q = registry_course(&a->r, json_get_str(body, "requires"));
+    const char *action = json_get_str(body, "action");
+    if (c < 0 || q < 0) {
+        http_error(res, 404, "unknown course");
+        return;
+    }
+    int add = action && strcmp(action, "add") == 0, rem = action && strcmp(action, "remove") == 0;
+    if (!add && !rem) {
+        http_error(res, 422, "action must be add or remove");
+        return;
+    }
+    int rc = add ? registry_add_prereq(&a->r, c, q) : registry_remove_prereq(&a->r, c, q);
+    if (rc != R_OK) {
+        char msg[160];
+        if (rc == R_CYCLE)
+            snprintf(msg, sizeof msg, "%s already leads to %s, so requiring it would make a cycle",
+                     a->r.c[c].code, a->r.c[q].code);
+        else
+            snprintf(msg, sizeof msg, "%s", registry_strerror(rc));
+        http_error(res, status_for(rc), msg);
+        return;
+    }
+    get_graph(a, res);
+}
+
+static void get_log(app *a, http_response *res)
+{
+    sbuf *b = &res->body;
+    const list *l = &a->r.log;
+    const log_entry **all = malloc((l->len ? l->len : 1) * sizeof *all);
+    size_t n = 0;
+    res->status = 200;
+    sb_putc(b, '[');
+    if (all) {
+        for (const list_node *nd = l->head; nd; nd = nd->next)
+            all[n++] = nd->data;
+        for (size_t i = n; i-- > 0;) {
+            sb_printf(b, "%s{\"seq\":%ld,\"kind\":", i == n - 1 ? "" : ",", all[i]->seq);
+            json_str(b, all[i]->kind);
+            sb_puts(b, ",\"text\":");
+            json_str(b, all[i]->text);
+            sb_putc(b, '}');
+        }
+        free(all);
+    }
+    sb_putc(b, ']');
+}
+
+static void get_benchmark(const http_request *req, http_response *res)
+{
+    char v[16];
+    long max = 8000;
+    if (http_query_param(req->query, "max", v, sizeof v) == 0)
+        max = strtol(v, NULL, 10);
+    if (max != 4000 && max != 8000 && max != 16000) {
+        http_error(res, 422, "max must be 4000, 8000 or 16000");
+        return;
+    }
+    sbuf *b = &res->body;
+    sb_printf(b, "{\"queries\":%d,\"rows\":[", BENCH_PREFIX_QUERIES);
+    int first = 1;
+    for (int i = 0; i < bench_nsizes && bench_sizes[i] <= max; i++) {
+        bench_row r;
+        if (bench_run(bench_sizes[i], &r) != 0)
+            continue;
+        sb_printf(b, "%s{\"n\":%d,\"avlHeight\":%d,\"bstHeight\":%d,\"avlMs\":", first ? "" : ",", r.n,
+                  r.avl_height, r.bst_height);
+        first = 0;
+        json_num(b, r.avl_ms);
+        sb_puts(b, ",\"bstMs\":");
+        json_num(b, r.bst_ms);
+        sb_puts(b, ",\"trieMs\":");
+        json_num(b, r.trie_ms);
+        sb_puts(b, ",\"scanMs\":");
+        json_num(b, r.scan_ms);
+        sb_printf(b, ",\"hits\":%ld,\"agree\":%s}", r.trie_hits, r.trie_hits == r.scan_hits ? "true" : "false");
+    }
+    sb_puts(b, "]}");
+    res->status = 200;
+}
+
+/* Replies with the specific reason when the registry left one. */
+static void refuse(const registry *r, http_response *res, int code)
+{
+    res->body.len = 0;
+    http_error(res, status_for(code), r->detail[0] ? r->detail : registry_strerror(code));
+}
+
+static void get_summary(app *a, http_response *res)
+{
+    const registry *r = &a->r;
+    int students = 0, taken = 0, seats = 0, waiting = 0;
+    for (int s = 0; s < r->ns; s++)
+        students += r->s[s].active;
+    for (int c = 0; c < r->nc; c++) {
+        taken += r->c[c].enrolled;
+        seats += r->c[c].capacity;
+        waiting += (int)r->c[c].waitlist.len;
+    }
+    res->status = 200;
+    sb_printf(&res->body, "{\"students\":%d,\"courses\":%d,\"seatsTaken\":%d,\"seats\":%d,\"waiting\":%d}",
+              students, r->nc, taken, seats, waiting);
+}
+
+static void post_student(app *a, const json_value *body, http_response *res)
+{
+    registry *r = &a->r;
+    const json_value *idv = json_get(body, "id"), *done = json_get(body, "completed");
+    const char *name = json_get_str(body, "name");
+    int year;
+    if (!name || get_int(body, "year", 1, 4, &year) != 0 || (idv && idv->type != J_STR && idv->type != J_NULL) ||
+        (done && done->type != J_ARR)) {
+        http_error(res, 422, "give a name, a year from 1 to 4 and, optionally, an id and completed courses");
+        return;
+    }
+    int n = done ? done->len : 0;
+    if (n > r->nc) {
+        http_error(res, 422, "more completed courses than the catalog has");
+        return;
+    }
+    int *passed = malloc((size_t)(n ? n : 1) * sizeof *passed);
+    if (!passed) {
+        http_error(res, 500, "out of memory");
+        return;
+    }
+    for (int i = 0; i < n; i++) {
+        passed[i] = done->items[i]->type == J_STR ? registry_course(r, done->items[i]->str) : -1;
+        if (passed[i] < 0) {
+            free(passed);
+            http_error(res, 404, "unknown course in completed list");
+            return;
+        }
+    }
+    int s;
+    int rc = registry_add_student(r, json_get_str(body, "id"), name, year, passed, n, &s);
+    free(passed);
+    if (rc != R_OK) {
+        refuse(r, res, rc);
+        return;
+    }
+    get_student(a, s, res, NULL);
+    res->status = 201;
+}
+
+static void post_course(app *a, const json_value *body, http_response *res)
+{
+    registry *r = &a->r;
+    const json_value *pre = json_get(body, "prereqs");
+    course_spec sp = { json_get_str(body, "code"), json_get_str(body, "title"), 0, 0, 0, 0, 0 };
+    const char *days = json_get_str(body, "days");
+    if (!sp.code || !sp.title || !days || get_int(body, "credits", 1, 8, &sp.credits) != 0 ||
+        get_int(body, "capacity", 1, CAPACITY_MAX, &sp.capacity) != 0 ||
+        get_int(body, "start", 7, 20, &sp.start) != 0 || get_int(body, "hours", 1, 4, &sp.len) != 0 ||
+        (pre && pre->type != J_ARR)) {
+        http_error(res, 422, "give code, title, credits 1-8, capacity 1-300, days, start 7-20 and hours 1-4");
+        return;
+    }
+    sp.days = registry_parse_days(days);
+    /* check prerequisites before creating anything, so a refusal changes nothing */
+    for (int i = 0; pre && i < pre->len; i++) {
+        if (pre->items[i]->type != J_STR || registry_course(r, pre->items[i]->str) < 0) {
+            http_error(res, 404, "unknown prerequisite course");
+            return;
+        }
+    }
+    int c;
+    int rc = registry_add_course(r, &sp, &c);
+    if (rc != R_OK) {
+        refuse(r, res, rc);
+        return;
+    }
+    for (int i = 0; pre && i < pre->len; i++)
+        registry_add_prereq(r, c, registry_course(r, pre->items[i]->str));
+    get_course(a, c, res);
+    res->status = 201;
+}
+
+static void post_completed(app *a, int s, const json_value *body, http_response *res)
+{
+    int c = registry_course(&a->r, json_get_str(body, "course"));
+    const json_value *v = json_get(body, "passed");
+    if (c < 0) {
+        http_error(res, 404, "unknown course");
+        return;
+    }
+    if (!v || v->type != J_BOOL) {
+        http_error(res, 422, "passed must be true or false");
+        return;
+    }
+    int rc = registry_set_passed(&a->r, s, c, v->boolean);
+    if (rc != R_OK)
+        refuse(&a->r, res, rc);
+    else
+        get_student(a, s, res, NULL);
+}
+
+static void post_plan(app *a, int s, const json_value *body, http_response *res)
+{
+    registry *r = &a->r;
+    const char *action = json_get_str(body, "action");
+    int rc, term, max, used;
+    if (action && strcmp(action, "auto") == 0) {
+        if (get_int(body, "maxCredits", 6, MAX_CREDITS, &max) != 0) {
+            http_error(res, 422, "maxCredits must be 6 to 22");
+            return;
+        }
+        rc = plan_auto(r, s, max, &used);
+        if (rc != R_OK)
+            refuse(r, res, rc);
+        else
+            get_student(a, s, res, r->detail);
+        return;
+    }
+    if (action && strcmp(action, "clear") == 0) {
+        plan_clear(r, s);
+        get_student(a, s, res, NULL);
+        return;
+    }
+    int place = action && strcmp(action, "place") == 0;
+    if (!place && !(action && strcmp(action, "remove") == 0)) {
+        http_error(res, 422, "action must be place, remove, auto or clear");
+        return;
+    }
+    int c = registry_course(r, json_get_str(body, "course"));
+    if (c < 0) {
+        http_error(res, 404, "unknown course");
+        return;
+    }
+    if (place && get_int(body, "term", 1, MAX_TERMS, &term) != 0) {
+        http_error(res, 422, registry_strerror(R_TERM));
+        return;
+    }
+    rc = place ? plan_place(r, s, c, term) : plan_unplace(r, s, c);
+    if (rc != R_OK)
+        refuse(r, res, rc);
+    else
+        get_student(a, s, res, NULL);
+}
+
+/* /api/students/<id> (GET), /api/students/<id>/{remove,completed,plan} (POST) */
+static void student_route(app *a, const http_request *req, const char *rest, http_response *res)
+{
+    char id[24];
+    const char *slash = strchr(rest, '/');
+    size_t n = slash ? (size_t)(slash - rest) : strlen(rest);
+    const char *action = slash ? slash + 1 : "";
+    int post = strcmp(req->method, "POST") == 0;
+    if (n == 0 || n >= sizeof id || (*action && strcmp(action, "remove") != 0 &&
+                                     strcmp(action, "completed") != 0 && strcmp(action, "plan") != 0)) {
+        http_error(res, 404, "not found");
+        return;
+    }
+    if (*action ? !post : post) {
+        http_error(res, 405, "method not allowed");
+        return;
+    }
+    memcpy(id, rest, n);
+    id[n] = '\0';
+    int s = registry_student(&a->r, id);
+    if (s < 0) {
+        http_error(res, 404, "unknown student");
+        return;
+    }
+    if (!*action) {
+        get_student(a, s, res, NULL);
+        return;
+    }
+    if (strcmp(action, "remove") == 0) {
+        int promoted;
+        registry_remove_student(&a->r, s, &promoted);
+        res->status = 200;
+        sb_printf(&res->body, "{\"promoted\":%d}", promoted);
+        return;
+    }
+    json_value *body = body_object(req, res);
+    if (!body)
+        return;
+    if (strcmp(action, "completed") == 0)
+        post_completed(a, s, body, res);
+    else
+        post_plan(a, s, body, res);
+    json_free(body);
+}
+
+/* /api/courses/<code> (GET) and /api/courses/<code>/capacity (POST) */
+static void course_route(app *a, const http_request *req, const char *rest, http_response *res)
+{
+    char code[16];
+    const char *slash = strchr(rest, '/');
+    size_t n = slash ? (size_t)(slash - rest) : strlen(rest);
+    const char *action = slash ? slash + 1 : "";
+    int post = strcmp(req->method, "POST") == 0;
+    if (n == 0 || n >= sizeof code || (*action && strcmp(action, "capacity") != 0)) {
+        http_error(res, 404, "not found");
+        return;
+    }
+    if (*action ? !post : post) {
+        http_error(res, 405, "method not allowed");
+        return;
+    }
+    memcpy(code, rest, n);
+    code[n] = '\0';
+    int c = registry_course(&a->r, code);
+    if (c < 0) {
+        http_error(res, 404, "unknown course");
+        return;
+    }
+    if (!*action) {
+        get_course(a, c, res);
+        return;
+    }
+    json_value *body = body_object(req, res);
+    if (!body)
+        return;
+    int cap, promoted;
+    if (get_int(body, "capacity", 1, CAPACITY_MAX, &cap) != 0) {
+        http_error(res, 422, registry_strerror(R_CAPACITY));
+    } else {
+        int rc = registry_set_capacity(&a->r, c, cap, &promoted);
+        if (rc != R_OK) {
+            http_error(res, status_for(rc), registry_strerror(rc));
+        } else {
+            res->status = 200;
+            sb_printf(&res->body, "{\"capacity\":%d,\"promoted\":%d}", cap, promoted);
+        }
+    }
+    json_free(body);
+}
+
+static void handle_api(void *ctx, const http_request *req, http_response *res)
+{
+    app *a = ctx;
+    const char *p = req->path;
+    int get = strcmp(req->method, "GET") == 0, post = strcmp(req->method, "POST") == 0;
+    res->content_type = "application/json";
+    if (!get && !post) {
+        http_error(res, 405, "method not allowed");
+        return;
+    }
+    if (strncmp(p, "/api/courses/", 13) == 0) {
+        course_route(a, req, p + 13, res);
+        return;
+    }
+    if (strncmp(p, "/api/students/", 14) == 0) {
+        student_route(a, req, p + 14, res);
+        return;
+    }
+    /* these two paths list on GET and create on POST */
+    if (post && (strcmp(p, "/api/students") == 0 || strcmp(p, "/api/courses") == 0)) {
+        json_value *body = body_object(req, res);
+        if (!body)
+            return;
+        if (strcmp(p, "/api/students") == 0)
+            post_student(a, body, res);
+        else
+            post_course(a, body, res);
+        json_free(body);
+        return;
+    }
+    static const char *const gets[] = { "/api/health", "/api/courses", "/api/students", "/api/graph",
+                                        "/api/log", "/api/benchmark", "/api/summary" };
+    static const char *const posts[] = { "/api/register", "/api/check", "/api/drop", "/api/prereqs",
+                                         "/api/undo", "/api/reset" };
+    int is_get = 0, is_post = 0;
+    for (size_t i = 0; i < sizeof gets / sizeof gets[0]; i++)
+        is_get |= strcmp(p, gets[i]) == 0;
+    for (size_t i = 0; i < sizeof posts / sizeof posts[0]; i++)
+        is_post |= strcmp(p, posts[i]) == 0;
+    if (!is_get && !is_post) {
+        http_error(res, 404, "not found");
+        return;
+    }
+    if ((is_get && !get) || (is_post && !post)) {
+        http_error(res, 405, "method not allowed");
+        return;
+    }
+    res->status = 200;
+    if (strcmp(p, "/api/health") == 0) {
+        sb_puts(&res->body, "{\"ok\":true}");
+    } else if (strcmp(p, "/api/summary") == 0) {
+        get_summary(a, res);
+    } else if (strcmp(p, "/api/courses") == 0) {
+        get_courses(a, req, res);
+    } else if (strcmp(p, "/api/students") == 0) {
+        get_students(a, req, res);
+    } else if (strcmp(p, "/api/graph") == 0) {
+        get_graph(a, res);
+    } else if (strcmp(p, "/api/log") == 0) {
+        get_log(a, res);
+    } else if (strcmp(p, "/api/benchmark") == 0) {
+        get_benchmark(req, res);
+    } else if (strcmp(p, "/api/undo") == 0) {
+        curriculum_edit e;
+        int rc = registry_undo(&a->r, &e);
+        if (rc != R_OK)
+            http_error(res, status_for(rc), registry_strerror(rc));
+        else
+            get_graph(a, res);
+    } else if (strcmp(p, "/api/reset") == 0) {
+        registry_free(&a->r);
+        if (open_term(a) != 0)
+            http_error(res, 500, "could not reload the catalog");
+        else
+            sb_puts(&res->body, "{\"ok\":true}");
+    } else {
+        json_value *body = body_object(req, res);
+        if (!body)
+            return;
+        if (strcmp(p, "/api/register") == 0)
+            post_register(a, body, res, 0);
+        else if (strcmp(p, "/api/check") == 0)
+            post_register(a, body, res, 1);
+        else if (strcmp(p, "/api/drop") == 0)
+            post_drop(a, body, res);
+        else
+            post_prereq(a, body, res);
+        json_free(body);
+    }
+}
+
+static void usage(void)
+{
+    fprintf(stderr, "usage: courseflow [--port N] [--host ADDR] [--data FILE] [--web DIR]\n"
+                    "       courseflow --bench [MAX_N]\n");
+}
+
+int main(int argc, char **argv)
+{
+    app a;
+    int port = 8110;
+    const char *host = "127.0.0.1", *web = "web";
+    a.path = "data/catalog.txt";
+    for (int i = 1; i < argc; i++) {
+        int more = i + 1 < argc;
+        if (strcmp(argv[i], "--bench") == 0) {
+            bench_print(stdout, more ? atoi(argv[i + 1]) : 16000);
+            return 0;
+        } else if (strcmp(argv[i], "--port") == 0 && more) {
+            port = atoi(argv[++i]);
+        } else if (strcmp(argv[i], "--host") == 0 && more) {
+            host = argv[++i];
+        } else if (strcmp(argv[i], "--data") == 0 && more) {
+            a.path = argv[++i];
+        } else if (strcmp(argv[i], "--web") == 0 && more) {
+            web = argv[++i];
+        } else {
+            usage();
+            return 2;
+        }
+    }
+    if (port <= 0 || port > 65535) {
+        usage();
+        return 2;
+    }
+    if (open_term(&a) != 0) {
+        registry_free(&a.r);
+        return 1;
+    }
+    struct sigaction sa;
+    memset(&sa, 0, sizeof sa);
+    sa.sa_handler = on_signal;
+    sigemptyset(&sa.sa_mask);
+    sigaction(SIGINT, &sa, NULL);
+    sigaction(SIGTERM, &sa, NULL);
+    signal(SIGPIPE, SIG_IGN);
+    printf("Loaded %s: %d courses, %d students\n", a.path, a.r.nc, a.r.ns);
+    int rc = http_serve(host, port, web, handle_api, &a, &stop_flag);
+    registry_free(&a.r);
+    printf("Stopped.\n");
+    return rc == 0 ? 0 : 1;
+}
