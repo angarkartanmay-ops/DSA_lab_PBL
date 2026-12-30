@@ -316,6 +316,7 @@ main { flex: 1; min-height: 0; display: flex; }
 .waits { color: var(--warn); font-weight: 600; font-size: 14px; white-space: nowrap; }
 .row[aria-current="true"] .sub, .row[aria-current="true"] .waits { color: inherit; }
 .monogram { display: grid; place-items: center; flex: none; width: 36px; height: 36px; padding-top: 2px; border-radius: 10px; background: var(--nav); color: var(--nav-ink); font-size: 14px; font-weight: 650; font-stretch: 92%; }
+:root[data-theme="dark"] .monogram { background: var(--mark); color: var(--mark-ink); }
 .progress { display: block; height: 3px; margin-top: 4px; border-radius: 2px; background: color-mix(in srgb, currentColor 14%, transparent); overflow: hidden; }
 .progress i { display: block; height: 100%; background: var(--passed); transform-origin: left; }
 .row[aria-current="true"] .progress i { background: currentColor; }
