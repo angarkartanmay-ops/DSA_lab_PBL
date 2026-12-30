@@ -497,7 +497,7 @@ int http_serve(const char *host, int port, const char *web_root,
     addr.sin_family = AF_INET;
     addr.sin_port = htons((unsigned short)port);
     if (inet_pton(AF_INET, host, &addr.sin_addr) != 1 ||
-        bind(srv, (struct sockaddr *)&addr, sizeof addr) != 0 || listen(srv, 32) != 0) {
+        bind(srv, (struct sockaddr *)&addr, sizeof addr) != 0 || listen(srv, HTTP_MAX_CLIENTS) != 0) {
         perror("bind");
         close(srv);
         return -1;

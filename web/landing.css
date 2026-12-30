@@ -21,6 +21,7 @@ body.landing main { display: block; }
 .lp-cta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 28px; }
 .lp-cta .btn { min-height: 44px; padding-inline: 20px; text-decoration: none; color: inherit; }
 .lp-cta .btn-primary, .lp-end .btn-primary { color: var(--action-fg); }
+.lp-note { margin-top: 24px; max-width: 60ch; padding-left: 14px; border-left: 3px solid var(--line-strong); font-size: 15px; color: var(--muted); }
 .lp-board { padding: 20px; }
 .lp-board-cols { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
 .lp-col { display: flex; flex-direction: column; gap: 10px; }
