@@ -988,7 +988,7 @@ static void handle_api(void *ctx, const http_request *req, http_response *res)
 
 static void usage(void)
 {
-    fprintf(stderr, "usage: courseflow [--port N] [--host ADDR] [--data FILE] [--web DIR]\n"
+    fprintf(stderr, "usage: courseflow [--port N] [--host ADDR] [--public-host NAME] [--data FILE] [--web DIR]\n"
                     "       courseflow --bench [MAX_N]\n");
 }
 
@@ -1008,6 +1008,8 @@ int main(int argc, char **argv)
             port = atoi(argv[++i]);
         } else if (strcmp(argv[i], "--host") == 0 && more) {
             host = argv[++i];
+        } else if (strcmp(argv[i], "--public-host") == 0 && more) {
+            http_set_public_host(argv[++i]);
         } else if (strcmp(argv[i], "--data") == 0 && more) {
             a.path = argv[++i];
         } else if (strcmp(argv[i], "--web") == 0 && more) {

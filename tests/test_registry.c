@@ -222,6 +222,21 @@ static void test_names(void)
     CHECK(registry_add_student(&R, NULL, forty_eight, 1, NULL, 0, &s) == R_OK);
 }
 
+/* automatic ids: a huge custom serial is ignored, and a full year is refused
+ * instead of looping forever */
+static void test_auto_ids(void)
+{
+    int s, rc = R_OK, n = 0;
+    load();
+    CHECK(registry_add_student(&R, "21CS2147483647", "Big Serial", 4, NULL, 0, &s) == R_OK);
+    CHECK(registry_add_student(&R, NULL, "Next One", 4, NULL, 0, &s) == R_OK);
+    CHECK(strlen(R.s[s].id) == 7);
+    while (n++ < 1100 && (rc = registry_add_student(&R, NULL, "Filler", 4, NULL, 0, &s)) == R_OK)
+        ;
+    CHECK(rc == R_DUPLICATE);
+    CHECK(n <= 1001);
+}
+
 static void test_long_line(void)
 {
     const char *path = "build/long_line.txt";
@@ -268,6 +283,7 @@ void test_registry(void)
     test_waitlist_leaves_plan();
     test_long_waitlist();
     test_names();
+    test_auto_ids();
     test_long_line();
     test_reload();
     registry_free(&R);

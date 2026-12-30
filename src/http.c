@@ -132,13 +132,34 @@ static int local_name(const char *host)
     return 0;
 }
 
+/* The one public name this server may be reached under (e.g. a hosted
+ * preview behind an HTTPS proxy); empty means none. */
+static char public_host[256];
+
+void http_set_public_host(const char *name)
+{
+    snprintf(public_host, sizeof public_host, "%s", name ? name : "");
+}
+
+static int same_origin(const char *origin, const char *host)
+{
+    if (strncasecmp(origin, "http://", 7) == 0)
+        origin += 7;
+    else if (strncasecmp(origin, "https://", 8) == 0)
+        origin += 8;
+    else
+        return 0;
+    return strcasecmp(origin, host) == 0;
+}
+
 int http_trusted(const http_request *req, int loopback)
 {
-    if (loopback && req->host[0] && !local_name(req->host))
+    int named = public_host[0] && strcasecmp(req->host, public_host) == 0;
+    if (req->host[0] && !local_name(req->host) && !named && (loopback || public_host[0]))
         return 0;
     if (!req->origin[0])
         return 1;
-    return strncasecmp(req->origin, "http://", 7) == 0 && strcasecmp(req->origin + 7, req->host) == 0;
+    return same_origin(req->origin, req->host);
 }
 
 long http_parse(const char *buf, size_t len, http_request *req)
@@ -339,12 +360,15 @@ static int send_all(int fd, const char *p, size_t n)
 
 static void send_response(int fd, const http_response *res, int head_only)
 {
-    char head[512], download[128] = "";
+    char head[1024], download[128] = "";
     if (res->filename[0])
         snprintf(download, sizeof download, "Content-Disposition: attachment; filename=\"%s\"\r\n", res->filename);
     int n = snprintf(head, sizeof head,
                      "HTTP/1.1 %d %s\r\nContent-Type: %s\r\nContent-Length: %zu\r\n%s"
                      "Cache-Control: no-store\r\nX-Content-Type-Options: nosniff\r\n"
+                     "Content-Security-Policy: default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; "
+                     "script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'\r\n"
+                     "X-Frame-Options: DENY\r\nReferrer-Policy: no-referrer\r\n"
                      "Connection: close\r\n\r\n",
                      res->status, http_status_text(res->status),
                      res->content_type ? res->content_type : "application/json",

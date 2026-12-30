@@ -9,6 +9,7 @@
   const $$ = (sel, root) => Array.from((root || document).querySelectorAll(sel));
 
   const S = {
+    keysOn: (() => { try { return localStorage.getItem('courseflow-keys') !== 'off'; } catch (e) { return true; } })(),
     students: [],
     sid: null,
     profile: null,
@@ -136,6 +137,13 @@
     $('#conn-text').textContent = ok ? 'Connected' : 'Reconnecting';
     $('#banner').hidden = ok;
     document.body.classList.toggle('offline', !ok);
+    $$('[data-needs-server]').forEach(el => {
+      if (!ok) {
+        if (el.tagName === 'A') { el.setAttribute('aria-disabled', 'true'); el.tabIndex = -1; }
+        else if (!el.disabled) { el.disabled = true; el.dataset.offline = '1'; }
+      } else if (el.tagName === 'A') { el.removeAttribute('aria-disabled'); el.removeAttribute('tabindex'); }
+      else if (el.dataset.offline) { el.disabled = false; delete el.dataset.offline; }
+    });
     if (ok && wasDown) {
       toast('Connection restored.');
       refreshAll();
@@ -146,16 +154,38 @@
     const el = document.createElement('div');
     el.className = 'toast' + (kind ? ' toast-' + kind : '');
     el.setAttribute('role', kind === 'error' ? 'alert' : 'status');
-    el.textContent = message;
-    const life = kind === 'error' ? 6000 : 3500;
+    const text = document.createElement('span');
+    text.textContent = message;
+    el.appendChild(text);
+    const life = kind === 'error' ? 8000 : 4000;
     el.style.setProperty('--life', life + 'ms');
+    const close = () => { clearTimeout(timer); el.classList.add('out'); setTimeout(() => el.remove(), 250); };
+    const x = document.createElement('button');
+    x.className = 'toast-x';
+    x.type = 'button';
+    x.setAttribute('aria-label', 'Dismiss');
+    x.textContent = '\u00d7';
+    x.onclick = close;
+    el.appendChild(x);
+    let timer = setTimeout(close, life);
+    const hold = () => { clearTimeout(timer); el.classList.add('held'); };
+    const resume = () => { el.classList.remove('held'); timer = setTimeout(close, 2000); };
+    el.addEventListener('pointerenter', hold);
+    el.addEventListener('pointerleave', resume);
+    el.addEventListener('focusin', hold);
+    el.addEventListener('focusout', resume);
     const box = $('#toasts');
     box.appendChild(el);
     while (box.children.length > 3) box.firstChild.remove();
-    setTimeout(() => {
-      el.classList.add('out');
-      setTimeout(() => el.remove(), 250);
-    }, life);
+  }
+
+  // A load that failed says so and offers a retry instead of a skeleton forever.
+  function renderError(el, what, retry) {
+    if (!el) return;
+    delete S.renderKeys[el.id];
+    el.innerHTML = '<div class="load-error" role="alert"><p>Couldn\u2019t load ' + esc(what) + '.</p><button type="button" class="btn btn-sm">Try again</button></div>';
+    el.setAttribute('aria-busy', 'false');
+    el.querySelector('button').onclick = () => { el.innerHTML = '<div class="skeleton"></div>'; retry(); };
   }
 
   function failed(e) {
@@ -307,10 +337,7 @@
     const key = JSON.stringify(summary);
     const changed = S.summaryKey !== null && S.summaryKey !== key;   // e.g. edited in another tab
     S.summaryKey = key;
-    if (changed) {
-      loadAllCourses();
-      if (S.view === 'overview') loadOverview();
-    }
+    if (changed) refreshAll();   // edited in another tab: bring every view up to date
   }
 
   async function loadAllCourses() {
@@ -342,8 +369,10 @@
     let courses, summary, log, waiting;
     try {
       [courses, summary, log] = await Promise.all([api('GET', '/api/courses'), api('GET', '/api/summary'), api('GET', '/api/log')]);
-      waiting = await Promise.all(courses.filter(c => c.waiting).map(c => api('GET', '/api/courses/' + c.code)));
+      const got = await Promise.allSettled(courses.filter(c => c.waiting).map(c => api('GET', '/api/courses/' + encodeURIComponent(c.code))));
+      waiting = got.filter(r => r.status === 'fulfilled').map(r => r.value);
     } catch (e) {
+      if (current() && !S.renderKeys.seatmap) { renderError($('#seatmap'), 'the seat chart', loadOverview); renderError($('#ov-waiting'), 'the waitlists', loadOverview); renderError($('#ov-log'), 'recent activity', loadOverview); }
       return;
     }
     if (!current()) return;
@@ -397,6 +426,7 @@
     try {
       list = await api('GET', '/api/students' + (q ? '?q=' + encodeURIComponent(q) : ''));
     } catch (e) {
+      if (current() && $('#student-list .skeleton')) renderError($('#student-list'), 'the students', loadStudents);
       return;
     }
     if (!current()) return;
@@ -411,7 +441,7 @@
   function renderStudents() {
     $('#student-count').textContent = S.students.length;
     if (!S.students.length) {
-      render($('#student-list'), '<p class="empty">No student matches. Clear the search or add one.</p>');
+      render($('#student-list'), $('#student-q').value.trim() ? '<p class="empty">No student matches that search.</p>' : '<p class="empty">No students yet. Add the first one.</p>');
       return;
     }
     let html = '';
@@ -438,8 +468,19 @@
     S.sid = id;
     renderStudents();
     clearPick();
+    const work = $('#work');
+    if (S.profile && S.profile.id !== id) { work.setAttribute('aria-busy', 'true'); work.classList.add('is-switching'); }
     await loadProfile();
-    if (S.sid === id) enterProfile();
+    if (S.sid === id) {
+      work.removeAttribute('aria-busy');
+      work.classList.remove('is-switching');
+      enterProfile();
+    }
+  }
+
+  // An action only goes to the student whose profile is on screen.
+  function profileReady() {
+    return S.profile && S.profile.id === S.sid;
   }
 
   function enterProfile() {
@@ -591,7 +632,7 @@
 
   async function planAction(body, done) {
     const id = S.sid;
-    if (!id) return;
+    if (!id || !profileReady()) return;
     try {
       const p = await api('POST', '/api/students/' + encodeURIComponent(id) + '/plan', body);
       if (S.sid === id) {
@@ -614,10 +655,12 @@
     else planAction({ action: 'place', course: code, term });
   }
 
-  function autoPlan() {
-    if (!S.profile) return;
+  async function autoPlan() {
+    if (!profileReady()) return;
     const max = Number($('#plan-max').value);
     if (!Number.isInteger(max) || max < 6 || max > 22) { toast('Credits per term must be 6 to 22.', 'error'); return; }
+    const placed = S.profile.plan.terms.some(t => t.courses.length);
+    if (placed && !await confirmAction('Replace the current plan?', 'Plan all courses rebuilds every term for ' + S.profile.name + ' and replaces the courses placed by hand.', 'Replace plan')) return;
     planAction({ action: 'auto', maxCredits: max }, 'Plan built for ' + S.profile.name + '.');
   }
 
@@ -676,9 +719,21 @@
       if (same || (term === 0 && !planned)) return;
       moveCourse(code, term);
     });
+    let pointerPick = false;
+    area.addEventListener('pointerdown', e => { pointerPick = !!e.target.closest('[data-move]'); });
+    const commit = s => { if (s && s.value !== '') { const v = Number(s.value); s.value = ''; moveCourse(s.dataset.move, v); } };
     area.addEventListener('change', e => {
       const s = e.target.closest('[data-move]');
-      if (s && s.value !== '') moveCourse(s.dataset.move, Number(s.value));
+      if (s && pointerPick) commit(s);
+    });
+    area.addEventListener('keydown', e => {
+      const s = e.target.closest('[data-move]');
+      if (s && e.key === 'Enter') { e.preventDefault(); commit(s); }
+    });
+    area.addEventListener('focusout', e => {
+      const s = e.target.closest && e.target.closest('[data-move]');
+      if (s && !pointerPick) commit(s);
+      pointerPick = false;
     });
   }
 
@@ -701,7 +756,7 @@
         if (!(c.daysMask & (1 << d))) continue;
         html += '<button class="tt-class ' + dept(c.code) + '" data-drop="' + esc(c.code) + '" data-key="tt-' + esc(c.code) + d +
           '" style="grid-column:' + (d + 2) + ';grid-row:' + (c.start - start + 2) + ' / span ' + c.len +
-          '" title="' + esc(c.code + ' ' + c.title + ', ' + slot(c)) + '. Click to drop."><b>' + esc(c.code) + '</b><span>' + esc(c.title) + '</span></button>';
+          '" aria-label="' + esc('Drop ' + c.code + ' ' + c.title + ', ' + slot(c)) + '" title="' + esc(c.code + ' ' + c.title + ', ' + slot(c)) + '. Select to drop."><b>' + esc(c.code) + '</b><span>' + esc(c.title) + '</span></button>';
       }
     });
     for (let d = 0; ghost && d < 5; d++) {
@@ -720,7 +775,7 @@
       return;
     }
     const row = (c, badge, label) => '<tr><td>' + tag(c.code) + '</td><td>' + esc(c.title) +
-      '</td><td>' + badge + '</td><td>' + esc(slot(c)) + '</td><td class="right">' + c.credits + '</td><td class="right"><button class="btn btn-sm btn-quiet" data-drop="' +
+      '</td><td>' + badge + '</td><td>' + esc(slot(c)) + '</td><td class="right">' + c.credits + '</td><td class="right"><button class="btn btn-sm btn-quiet danger" data-drop="' +
       esc(c.code) + '" data-key="d-' + esc(c.code) + '">' + label + '</button></td></tr>';
     render($('#enrolled-list'), '<div class="table-scroll"><table><thead><tr><th>Code</th><th>Title</th><th>Status</th><th>Slot</th><th class="right">Credits</th><td></td></tr></thead><tbody>' +
       p.enrolled.map(c => row(c, '<span class="st-ok">Enrolled</span>', 'Drop')).join('') +
@@ -759,6 +814,7 @@
   function closeOptions() {
     $('#reg-options').hidden = true;
     $('#reg-q').setAttribute('aria-expanded', 'false');
+    $('#reg-q').removeAttribute('aria-activedescendant');
     S.regIndex = -1;
   }
 
@@ -778,10 +834,11 @@
     ul.innerHTML = S.regOptions.length ? S.regOptions.map((c, i) =>
       '<li role="option" id="opt-' + i + '" data-i="' + i + '" aria-selected="' + (i === S.regIndex) + '">' + tag(c.code) +
       '<span>' + esc(c.title) + '</span><span class="hint">' + c.enrolled + '/' + c.capacity + ' seats</span></li>').join('')
-      : '<li class="hint">No course has a word starting like that.</li>';
+      : '<li class="hint" role="option" aria-disabled="true" aria-selected="false">No course has a word starting like that.</li>';
     ul.hidden = false;
     $('#reg-q').setAttribute('aria-expanded', 'true');
     if (S.regIndex >= 0) $('#reg-q').setAttribute('aria-activedescendant', 'opt-' + S.regIndex);
+    else $('#reg-q').removeAttribute('aria-activedescendant');
   }
 
   async function pickCourse(code) {
@@ -878,6 +935,7 @@
 
   async function setPassed(code, passed) {
     const id = S.sid;
+    if (!profileReady()) return;
     try {
       const p = await api('POST', '/api/students/' + encodeURIComponent(id) + '/completed', { course: code, passed });
       if (S.sid === id) showProfile(p);
@@ -1064,12 +1122,13 @@
     const q = $('#course-q').value.trim();
     const params = [];
     if (q) params.push('q=' + encodeURIComponent(q));
-    if (S.dept) params.push('dept=' + S.dept);
+    if (S.dept) params.push('dept=' + encodeURIComponent(S.dept));
     if (S.year) params.push('year=' + S.year);
     let list;
     try {
       list = await api('GET', '/api/courses' + (params.length ? '?' + params.join('&') : ''));
     } catch (e) {
+      if (current() && $('#course-list .skeleton')) renderError($('#course-list'), 'the catalog', loadCourses);
       return;
     }
     if (!current()) return;
@@ -1131,6 +1190,7 @@
       d = await api('GET', '/api/courses/' + encodeURIComponent(code));
     } catch (e) {
       if (e.status === 404 && S.code === code) { S.code = null; loadCourses(); }
+      else if (S.code === code) renderError($('#course-detail'), 'this course', loadCourse);
       return;
     }
     if (S.code !== code) return;
@@ -1207,7 +1267,7 @@
   // Curriculum: one column per topological level. Each column is ordered by the
   // average position of its neighbours (barycentre sweeps), which untangles the lines.
   async function loadGraph() {
-    try { S.graph = await api('GET', '/api/graph'); } catch (e) { return; }
+    try { S.graph = await api('GET', '/api/graph'); } catch (e) { if (!S.graph) renderError($('#graph'), 'the curriculum', loadGraph); return; }
     $('#btn-undo').disabled = !S.graph.canUndo;
     renderGraph();
   }
@@ -1481,6 +1541,7 @@
       return;
     }
     if ($('dialog[open]') || e.metaKey || e.ctrlKey || e.altKey || e.target.matches('input, select, textarea')) return;
+    if (!S.keysOn && e.key !== '?') return;
     const k = e.key.toLowerCase();
     if (e.repeat && k !== 'j' && k !== 'k') return;   // holding a key must not repeat an action
     if (k >= '1' && k <= String(VIEWS.length) && k.length === 1) setView(VIEWS[Number(k) - 1]);
@@ -1498,7 +1559,7 @@
       if (S.view === 'students') stepList('#student-list .row', 'sid', dir, selectStudent);
       else if (S.view === 'catalog') stepList('#course-list .row', 'code', dir, selectCourse);
     }
-    else if (k === 'u') undo();
+    else if (k === 'u') { if (S.view === 'graph' && S.graph && S.graph.canUndo) undo(); }
     else if (k === 't') toggleTheme();
     else if (k === '?') openDialog($('#help-modal'));
     else return;
@@ -1511,7 +1572,7 @@
   }
 
   async function heartbeat() {
-    if (!S.benching) await loadSummary();
+    if (!S.benching && !document.hidden) await loadSummary();
     setTimeout(heartbeat, 3000);
   }
 
@@ -1592,6 +1653,17 @@
   }
 
   function init() {
+    const keys = $('#keys-on');
+    keys.checked = S.keysOn;
+    keys.addEventListener('change', () => {
+      S.keysOn = keys.checked;
+      try { localStorage.setItem('courseflow-keys', keys.checked ? 'on' : 'off'); } catch (e) { /* storage blocked */ }
+    });
+    matchMedia('(prefers-color-scheme: dark)').addEventListener('change', e => {
+      let stored = null;
+      try { stored = localStorage.getItem('courseflow-theme'); } catch (err) { /* storage blocked */ }
+      if (!stored) document.documentElement.dataset.theme = e.matches ? 'dark' : 'light';
+    });
     setTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light', false);
     $$('[data-view]').forEach(t => t.addEventListener('click', () => setView(t.dataset.view)));
     $$('[data-back]').forEach(b => b.addEventListener('click', () => openDetail(false)));

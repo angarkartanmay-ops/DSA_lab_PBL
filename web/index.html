@@ -2,22 +2,14 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213a">
 <title>CourseFlow</title>
 <meta name="description" content="Course registration and semester planning for a B.Tech Computer Science department.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<script>
-  try {
-    var t = localStorage.getItem('courseflow-theme');
-    if (t !== 'light' && t !== 'dark')
-      t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    document.documentElement.dataset.theme = t;
-  } catch (e) {
-    document.documentElement.dataset.theme = 'light';
-  }
-</script>
+<script src="theme.js"></script>
 </head>
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
@@ -42,7 +34,7 @@
 
 <div class="app">
   <header class="side">
-    <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path class="brand-line" d="M11 10.5C18 10.5 14 21.5 21 21.5" fill="none" stroke="#f4cf57" stroke-width="2.4" pathLength="1"/><rect x="3" y="6.5" width="10.5" height="8" rx="2" fill="#f1f5ee"/><rect x="18.5" y="17.5" width="10.5" height="8" rx="2" fill="#f1f5ee"/></svg><span>CourseFlow</span></div>
+    <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path class="brand-line" d="M11 10.5C18 10.5 14 21.5 21 21.5" fill="none" stroke="#8fb4ff" stroke-width="2.4" pathLength="1"/><rect x="3" y="6.5" width="10.5" height="8" rx="2" fill="#eef2f8"/><rect x="18.5" y="17.5" width="10.5" height="8" rx="2" fill="#eef2f8"/></svg><span>CourseFlow</span></div>
     <nav class="views" aria-label="Main">
       <button data-view="overview" aria-current="page" title="Overview (1)"><svg width="20" height="20" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span></button>
       <button data-view="students" title="Students (2)"><svg width="20" height="20" aria-hidden="true"><use href="#i-students"/></svg><span>Students</span></button>
@@ -130,15 +122,15 @@
                 <p class="plan-summary" id="plan-summary" aria-live="polite"></p>
                 <label class="field-inline" for="plan-max">Credits per term
                   <input id="plan-max" name="maxCredits" type="number" min="6" max="22" value="18"></label>
-                <button class="btn btn-primary" id="btn-auto" data-needs-server>Plan all courses <kbd>A</kbd></button>
+                <button class="btn btn-primary" id="btn-auto" data-needs-server aria-keyshortcuts="a">Plan all courses <kbd aria-hidden="true">A</kbd></button>
                 <button class="btn btn-quiet" id="btn-clear-plan" data-needs-server>Clear plan</button>
               </div>
               <div id="plan-issues" aria-live="polite"></div>
               <div class="plan-area">
-                <div class="tray" id="pool" data-term="0"></div>
+                <div class="tray" id="pool" data-term="0" role="group" aria-label="Not planned yet"></div>
                 <div class="on-board" id="board" role="region" aria-label="Plan board" tabindex="0"></div>
               </div>
-              <p class="hint">Lines join each course to the ones it needs. Point at a course to follow its chain.</p>
+              <p class="hint">Lines join each course to the ones it needs. Hover or focus a course to follow its chain, and use its Move menu instead of dragging.</p>
             </div>
 
             <div class="stab" id="stab-register" role="tabpanel" aria-labelledby="tab-register" hidden>
@@ -150,7 +142,7 @@
                       <label class="search" for="reg-q"><svg width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg>
                         <input id="reg-q" aria-label="Course to register for" placeholder="Code or title, such as algo" autocomplete="off" spellcheck="false"
                           role="combobox" aria-expanded="false" aria-controls="reg-options" aria-autocomplete="list"></label>
-                      <ul class="options" id="reg-options" role="listbox" hidden></ul>
+                      <ul class="options" id="reg-options" role="listbox" aria-label="Courses" hidden></ul>
                     </div>
                     <button class="btn btn-primary" id="btn-register" data-needs-server disabled>Register</button>
                   </div>
@@ -159,7 +151,7 @@
                   <div class="chips" id="eligible"></div>
                 </div>
                 <div class="panel">
-                  <div class="panel-title"><h2>Weekly timetable</h2><span class="hint">Click a class to drop it</span></div>
+                  <div class="panel-title"><h2>Weekly timetable</h2><span class="hint">Select a class to drop it</span></div>
                   <div class="timetable" id="timetable"></div>
                 </div>
               </div>
@@ -174,7 +166,7 @@
               <div class="record" id="record"></div>
               <div class="panel danger-zone">
                 <div><h2>Remove this student</h2><p class="hint">Their seats go to the waitlists. This cannot be undone.</p></div>
-                <button class="btn btn-quiet" id="btn-remove" data-needs-server>Remove student</button>
+                <button class="btn btn-quiet danger" id="btn-remove" data-needs-server>Remove student</button>
               </div>
             </div>
 
@@ -215,7 +207,7 @@
           </div>
           <button class="btn" id="btn-undo" data-needs-server disabled><svg width="14" height="14"><use href="#i-undo"/></svg>Undo last change</button>
         </div>
-        <div class="graph-note"><span id="graph-tip">Point at a course to follow its chain.</span><span><i class="lg"></i>Needed first</span><span><i class="lg lg-opens"></i>Opens next</span></div>
+        <div class="graph-note"><span id="graph-tip">Hover or focus a course to follow its chain.</span><span><i class="lg"></i>Needed first</span><span><i class="lg lg-opens"></i>Opens next</span></div>
         <div class="on-board graph" id="graph"></div>
       </section>
 
@@ -245,14 +237,14 @@
   </div>
 </div>
 
-<dialog class="wide" id="student-modal" closedby="any" aria-labelledby="sm-title">
+<dialog class="wide" id="student-modal" closedby="closerequest" aria-labelledby="sm-title">
   <form class="modal-body" id="student-form" novalidate>
     <h2 id="sm-title">Add student</h2>
     <div class="row2">
       <label class="field" for="sf-name">Full name <input id="sf-name" maxlength="47" autocomplete="off"></label>
       <label class="field" for="sf-id">Student ID <input id="sf-id" maxlength="15" placeholder="Assigned automatically" autocomplete="off" spellcheck="false"></label>
     </div>
-    <div class="field"><span id="sf-year-label">Year of study</span>
+    <div class="field" role="group" aria-labelledby="sf-year-label"><span id="sf-year-label">Year of study</span>
       <div class="seg" role="group" aria-labelledby="sf-year-label" id="sf-year">
         <button type="button" data-y="1" aria-pressed="true">Year 1</button><button type="button" data-y="2" aria-pressed="false">Year 2</button><button type="button" data-y="3" aria-pressed="false">Year 3</button><button type="button" data-y="4" aria-pressed="false">Year 4</button>
       </div>
@@ -270,7 +262,7 @@
   </form>
 </dialog>
 
-<dialog class="wide" id="course-modal" closedby="any" aria-labelledby="cm-title">
+<dialog class="wide" id="course-modal" closedby="closerequest" aria-labelledby="cm-title">
   <form class="modal-body" id="course-form" novalidate>
     <h2 id="cm-title">Add course</h2>
     <div class="row2 narrow-first">
@@ -317,7 +309,7 @@
     <h2 id="confirm-title">Confirm</h2>
     <p id="confirm-text"></p>
     <div class="modal-foot">
-      <button class="btn btn-quiet" id="confirm-no">Keep</button>
+      <button class="btn btn-quiet" id="confirm-no">Cancel</button>
       <button class="btn btn-danger" id="confirm-yes">Confirm</button>
     </div>
   </div>
@@ -331,19 +323,20 @@
       <dt><kbd>N</kbd></dt><dd>Add a student (or a course on Catalog)</dd>
       <dt><kbd>P</kbd></dt><dd>Semester plan</dd>
       <dt><kbd>R</kbd></dt><dd>Register for a course</dd>
-      <dt><kbd>A</kbd></dt><dd>Plan all remaining courses</dd>
+      <dt><kbd>A</kbd></dt><dd>Plan all remaining courses (asks first if a plan exists)</dd>
       <dt><kbd>J</kbd> / <kbd>K</kbd></dt><dd>Next or previous student or course</dd>
       <dt><kbd>/</kbd></dt><dd>Search</dd>
       <dt><kbd>E</kbd></dt><dd>Export data</dd>
-      <dt><kbd>U</kbd></dt><dd>Undo the last curriculum change</dd>
+      <dt><kbd>U</kbd></dt><dd>Undo the last curriculum change (on Curriculum)</dd>
       <dt><kbd>T</kbd></dt><dd>Switch theme</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close</dd>
     </dl>
+    <label class="check-row"><input type="checkbox" id="keys-on" checked> <span>Use single-key shortcuts<span class="why">Turn off if you use speech input or press keys by accident.</span></span></label>
     <div class="modal-foot"><button class="btn" data-close>Close</button></div>
   </div>
 </dialog>
 
-<div class="toasts" id="toasts" aria-live="polite"></div>
+<div class="toasts" id="toasts"></div>
 <div id="print-sheet" aria-hidden="true"></div>
 <script src="motion.js"></script>
 <script src="app.js"></script>

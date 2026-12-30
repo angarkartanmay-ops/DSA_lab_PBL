@@ -702,21 +702,26 @@ static int valid_token(const char *s, size_t max)
 }
 
 /* Ids follow the catalog's pattern: admission year, department, serial,
- * e.g. 24CS007 for the next first-year student. */
-static void next_student_id(const registry *r, int year, char *out, size_t n)
+ * e.g. 24CS007 for the next first-year student. Returns -1 when all 1000
+ * serials of that year are taken, so the caller can ask for an explicit id. */
+static int next_student_id(const registry *r, int year, char *out, size_t n)
 {
     char prefix[8];
     snprintf(prefix, sizeof prefix, "%02dCS", 25 - year);
-    int serial = 0;
+    long serial = 0;
     for (int i = 0; i < r->ns; i++)
         if (strncmp(r->s[i].id, prefix, 4) == 0) {
-            int v = atoi(r->s[i].id + 4);
-            if (v > serial)
+            char *end;
+            long v = strtol(r->s[i].id + 4, &end, 10);
+            if (*end == '\0' && v > serial && v < 1000)
                 serial = v;
         }
-    do
-        snprintf(out, n, "%s%03d", prefix, ++serial % 1000);
-    while (registry_student(r, out) >= 0);
+    for (int tries = 0; tries < 1000; tries++) {
+        snprintf(out, n, "%s%03ld", prefix, ++serial % 1000);
+        if (registry_student(r, out) < 0)
+            return 0;
+    }
+    return -1;
 }
 
 int registry_add_student(registry *r, const char *id, const char *name, int year,
@@ -742,7 +747,10 @@ int registry_add_student(registry *r, const char *id, const char *name, int year
             return R_DUPLICATE;
         }
     } else {
-        next_student_id(r, year, auto_id, sizeof auto_id);
+        if (next_student_id(r, year, auto_id, sizeof auto_id) != 0) {
+            snprintf(r->detail, sizeof r->detail, "no free student id left for year %d; give one", year);
+            return R_DUPLICATE;
+        }
         id = auto_id;
     }
     unsigned char *done = calloc((size_t)(r->nc ? r->nc : 1), 1);
