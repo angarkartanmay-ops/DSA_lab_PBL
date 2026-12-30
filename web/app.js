@@ -1133,9 +1133,6 @@
     }
     if (!current()) return;
     S.courses = list;
-    $('#catalog-how').textContent = q ? 'Trie prefix search: every word you type must start a word in the code or title.'
-      : S.dept ? 'In-order walk of the AVL tree between "' + S.dept + '" and "' + S.dept + '~": codes come out sorted.'
-        : 'In-order walk of the AVL tree: codes come out sorted with no sorting step.';
     render($('#course-list'), S.courses.length ? S.courses.map(c =>
       '<button class="row" data-code="' + esc(c.code) + '" data-key="c-' + esc(c.code) + '" aria-current="' + (c.code === S.code) + '">' +
       '<span class="body"><span class="line">' + tag(c.code) + '<span class="title">' + esc(c.title) + '</span></span>' +
