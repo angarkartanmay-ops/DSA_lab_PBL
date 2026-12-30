@@ -1,128 +1,864 @@
-# B.Tech Computer Science, odd term.
+# RVCE programs: 13 of the 2025 scheme and the IV year of CS in the 2022 scheme.
+#
+# From the books: every G, C title, X and R record, and every credit count.
+#   Semesters I and II:   "Scheme And Syllabus Of I & II Semester (2025 Scheme)",
+#                         updated 16-10-2025, all programs
+#   Semesters III and IV: "Scheme And Syllabus of III & IV Semester (2025
+#                         Scheme)", 2026, one book each for CS, CD, CI and CY
+#   Semesters VII, VIII:  "Scheme And Syllabus Of VII & VIII Semester (2022
+#                         Scheme)", CS. Program CS22, never mixed with 2025.
+#   All by RV College of Engineering. web/syllabus.json has the syllabus.
+# NOT from the books: seats, weekly slots, prerequisites, students and
+#   enrolments. They are sample data made up for this project.
+#
+# T|parity of the semesters now running (1 = I, III, VII; 2 = II, IV, VIII)
+# G|program|name|stream|scheme|cycle in semester I|cycle in semester II
 # C|code|title|credits|capacity|days (M T W R F)|start hour|hours
+# X|code|semester|L|T|P
+# R|program|semester|row|row title|options (one = compulsory, several = choose one)
 # P|course|prerequisite
-# S|student id|name|year|passed courses
+# S|student id|name|year|passed courses|program
 # E|student id|course       (registration request, applied in file order)
 
-C|CS101|Programming Fundamentals|4|6|MWF|9|1
-C|CS102|Programming Lab|2|8|T|14|2
-C|MA101|Calculus I|4|8|MWF|11|1
-C|MA102|Discrete Mathematics|3|8|TR|9|1
-C|PH101|Physics for Engineers|3|8|TR|11|1
-C|EN101|Technical Communication|2|8|F|14|2
+T|1
 
-C|CS201|Data Structures|4|5|MWF|10|1
-C|CS202|Object-Oriented Design|3|6|TR|10|1
-C|CS203|Computer Organization|3|6|MW|14|1
-C|CS204|Data Structures Lab|2|4|R|15|2
-C|MA201|Linear Algebra|3|6|TR|14|1
-C|MA202|Probability and Statistics|3|6|MW|15|1
+# Programs. IS (Information Science) is in the book's list of abbreviations
+# but not in its scheme tables, so it is not here.
+# The books of semesters V and VI, and III to VIII of other programs, are not in.
+G|CS|Computer Science & Engineering|Computer Science stream|2025|Chemistry|Physics
+G|BT|Biotechnology|Computer Science stream|2025|Chemistry|Physics
+G|CD|Computer Science & Engineering - Data Science|Computer Science stream|2025|Chemistry|Physics
+G|CY|Computer Science & Engineering - Cyber Security|Computer Science stream|2025|Chemistry|Physics
+G|CI|Computer Science & Engineering - Artificial Intelligence and Machine Learning|Computer Science stream|2025|Chemistry|Physics
+G|EC|Electronics & Communication Engineering|Electronics stream|2025|Physics|Chemistry
+G|EE|Electrical & Electronics Engineering|Electronics stream|2025|Physics|Chemistry
+G|ET|Electronics & Telecommunication Engineering|Electronics stream|2025|Physics|Chemistry
+G|AS|Aerospace Engineering|Mechanical stream|2025|Physics|Chemistry
+G|CH|Chemical Engineering|Mechanical stream|2025|Physics|Chemistry
+G|IM|Industrial Engineering & Management|Mechanical stream|2025|Physics|Chemistry
+G|ME|Mechanical Engineering|Mechanical stream|2025|Physics|Chemistry
+G|CV|Civil Engineering|Civil stream|2025|Physics|Chemistry
+G|CS22|Computer Science & Engineering (2022 scheme, IV year)|Computer Science stream|2022||
 
-C|CS301|Design and Analysis of Algorithms|4|4|MWF|11|1
-C|CS302|Operating Systems|4|4|TR|9|1
-C|CS303|Database Systems|3|5|MW|13|1
-C|CS304|Computer Networks|3|5|TR|13|1
-C|CS305|Theory of Computation|3|5|F|9|2
-C|CS306|Software Engineering|3|6|TR|15|1
-C|MA301|Numerical Methods|3|3|MW|16|1
+# Courses. Titles and credits are from the books. Seats and slots are invented:
+# each kind of course has its own weekly slot, so no scheme row clashes with
+# another, and all options of a choose-one row share a slot.
 
-C|CS401|Compiler Design|3|4|MW|10|1
-C|CS402|Machine Learning|3|3|TR|11|1
-C|CS403|Distributed Systems|3|4|MW|16|1
-C|CS404|Computer Graphics|3|4|F|11|2
-C|CS405|Information Security|3|4|TR|16|1
-C|CS406|Capstone Project|4|6|F|14|2
-C|CS407|Natural Language Processing|3|3|MW|9|1
+# Semester I
+C|MA211TA|Fundamentals of Linear Algebra, Calculus and Numerical Methods|4|12|MTWR|9|1
+C|MA211TB|Fundamentals of Linear Algebra, Calculus and Differential Equations|4|12|MTWR|9|1
+C|MA211TC|Fundamentals of Linear Algebra, Calculus and Statistics|4|12|MTWR|9|1
+C|MA211TD|Applied Mathematics - I|4|8|MTWR|9|1
+C|PY211IA|Condensed Matter Physics for Engineers|4|12|MW|14|2
+C|PY211IB|Classical Physics for Engineers|4|12|MW|14|2
+C|PY211ID|Applied Physics for Engineers|4|8|MW|14|2
+C|PY211IE|Physics of Electrical and Electronic Materials|4|8|MW|14|2
+C|CM211IA|Chemistry of Smart Materials and Devices|4|12|MW|14|2
+C|EC112TA|Basic Electronics|3|10|TRF|12|1
+C|EE112TA|Elements of Electrical Engineering|3|6|TRF|12|1
+C|ME112TA|Elements of Mechanical Engineering|3|10|TRF|12|1
+C|CV112TA|Engineering Mechanics|3|6|TRF|12|1
+C|ME111DL|IDEA Lab (Idea Development, Evaluation & Application)|1|20|T|16|2
+C|ME112GL|Computer Aided Engineering Graphics|3|16|TR|14|2
+C|CI114TA|AI Foundation for Engineers|3|20|MWF|11|1
+C|CS113ATA|Fundamentals of Programming Using C|3|4|MWF|10|1
+C|CV113ATB|Elements of Civil Engineering|3|7|MWF|10|1
+C|EC113ATC|Principles of Electronics Engineering|3|7|MWF|10|1
+C|EE113ATD|Basics of Electrical Engineering|3|6|MWF|10|1
+C|ME113ATE|Fundamentals of Mechanical Engineering|3|5|MWF|10|1
+C|AI115AIA|Introduction to Python Programming|3|4|TR|10|2
+C|CS115AIB|Introduction to Web Programming|3|6|TR|10|2
+C|CS115BIC|Basics of Java Programming|3|5|TR|10|2
+C|IS115AID|Introduction to C++ Programming|3|6|TR|10|2
+C|HS111EL|Communicative English - I|1|32|F|14|2
+C|HS112KS|Samskruthika Kannada|1|24|M|12|1
+C|HS113KB|Balake Kannada|1|3|M|12|1
+C|HS114TC|Fundamentals of Indian Constitution|1|16|W|12|1
+C|HS115YL|Scientific Foundations of Health: Yoga Practice|1|16|F|16|2
 
-P|CS201|CS101
-P|CS201|MA102
-P|CS202|CS101
-P|CS203|CS101
-P|CS204|CS101
-P|MA201|MA101
-P|MA202|MA101
-P|CS301|CS201
-P|CS301|MA102
-P|CS302|CS201
-P|CS302|CS203
-P|CS303|CS201
-P|CS304|CS203
-P|CS305|CS201
-P|CS305|MA102
-P|CS306|CS202
-P|MA301|MA201
-P|CS401|CS301
-P|CS401|CS305
-P|CS402|CS301
-P|CS402|MA201
-P|CS402|MA202
-P|CS403|CS302
-P|CS403|CS304
-P|CS404|CS201
-P|CS404|MA201
-P|CS405|CS304
-P|CS406|CS303
-P|CS406|CS306
-P|CS407|CS402
+# Semester II
+C|MA221TA|Vector Calculus, Laplace Transform and Numerical Methods|4|12|MTWR|9|1
+C|MA221TB|Vector Calculus and Computational Methods|4|12|MTWR|9|1
+C|MA221TC|Number Theory, Vector Calculus and Computational Methods|4|12|MTWR|9|1
+C|MA221TD|Applied Mathematics - II|4|8|MTWR|9|1
+C|PY221IC|Quantum Physics for Engineers|4|12|MW|14|2
+C|CM221IB|Chemistry of Functional Materials|4|12|MW|14|2
+C|CM221IC|Chemistry of Engineering Materials|4|12|MW|14|2
+C|CM221ID|Engineering and Environmental Chemistry|4|8|MW|14|2
+C|CS222IA|Principles of Programming Using C|3|10|TRF|12|1
+C|ME121DL|IDEA Lab (Idea Development, Evaluation & Application)|1|20|T|16|2
+C|ME122GL|Computer Aided Engineering Graphics|3|16|TR|14|2
+C|CI124TA|AI Foundation for Engineers|3|20|MWF|11|1
+C|CS123ATA|Fundamentals of Programming Using C|3|7|MWF|10|1
+C|CV123ATB|Elements of Civil Engineering|3|7|MWF|10|1
+C|EC123ATC|Principles of Electronics Engineering|3|7|MWF|10|1
+C|EE123ATD|Basics of Electrical Engineering|3|7|MWF|10|1
+C|ME123ATE|Fundamentals of Mechanical Engineering|3|7|MWF|10|1
+C|AI125AIA|Introduction to Python Programming|3|6|TR|10|2
+C|CS125AIB|Introduction to Web Programming|3|6|TR|10|2
+C|CS125BIC|Basics of Java Programming|3|6|TR|10|2
+C|IS125AID|Introduction to C++ Programming|3|6|TR|10|2
+C|HS121EL|Communicative English - II|1|32|F|14|2
+C|HS122KS|Samskruthika Kannada|1|8|M|12|1
+C|HS123KB|Balake Kannada|1|8|M|12|1
+C|HS124TC|Fundamentals of Indian Constitution|1|16|W|12|1
+C|HS125YL|Scientific Foundations of Health: Yoga Practice|1|16|F|16|2
 
-S|24CS001|Aarav Mehta|1|
-S|24CS002|Diya Sharma|1|
-S|24CS003|Kabir Nair|1|
-S|24CS004|Ananya Iyer|1|
-S|24CS005|Rohan Gupta|1|
-S|24CS006|Meera Pillai|1|
-S|23CS011|Ishaan Verma|2|CS101,CS102,MA101,MA102,PH101,EN101
-S|23CS012|Saanvi Rao|2|CS101,CS102,MA101,MA102,PH101,EN101
-S|23CS013|Arjun Desai|2|CS101,CS102,MA101,MA102,PH101,EN101
-S|23CS014|Kavya Menon|2|CS101,CS102,MA101,MA102,PH101,EN101
-S|23CS015|Vihaan Joshi|2|CS101,CS102,MA101,MA102,PH101,EN101
-S|23CS016|Tara Kulkarni|2|CS101,CS102,MA101,PH101,EN101
-S|22CS021|Aditya Bose|3|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202
-S|22CS022|Nisha Reddy|3|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202
-S|22CS023|Farhan Qureshi|3|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202
-S|22CS024|Pooja Hegde|3|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202
-S|22CS025|Siddharth Rao|3|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202
-S|22CS026|Zoya Khan|3|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS204,MA201,MA202
-S|21CS031|Nikhil Agarwal|4|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202,CS301,CS302,CS303,CS304,CS305,CS306,MA301
-S|21CS032|Riya Chatterjee|4|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202,CS301,CS302,CS303,CS304,CS305,CS306,MA301
-S|21CS033|Dev Malhotra|4|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202,CS301,CS302,CS303,CS304,CS305,CS306,MA301
-S|21CS034|Anika Bhat|4|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202,CS301,CS302,CS303,CS304,CS305,CS306,MA301
-S|21CS035|Karan Sethi|4|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202,CS301,CS302,CS303,CS304,CS305,CS306
-S|21CS036|Lakshmi Krishnan|4|CS101,CS102,MA101,MA102,PH101,EN101,CS201,CS202,CS203,CS204,MA201,MA202,CS301,CS302,CS303,CS304,CS305,CS306
+# Semester III
+C|MA231TC|Linear Algebra and Probability Theory|4|12|MTWR|8|1
+C|CV232TA|Environment and Sustainability|3|4|MWF|9|1
+C|ME232TB|Material Science for Engineers|3|4|MWF|9|1
+C|BT232TD|Biomimetics|3|2|MWF|9|1
+C|CS233AI|Data Structures|4|12|TR|9|2
+C|CS234AI|Applied Digital Logic Design and Computer Organization|4|12|MW|10|2
+C|CS235AT|Principles of Operating Systems|3|12|TRF|11|1
+C|CS236AT|Quantum Computing Essentials|3|12|MWF|12|1
+C|CS238DL|Applied Design Thinking Lab|1|12|R|14|2
+C|MAT139BT|Bridge Course: Mathematics|0|12|T|14|2
+C|MA231TF|Probability and Statistics for Machine Learning and Data Science|4|12|MTWR|8|1
+C|CI234AI|Design Principles of Cyber Physical Systems|4|12|MW|10|2
+C|CY236AT|Foundations of Cryptography|3|12|MWF|12|1
 
-E|24CS001|CS101
-E|24CS002|CS101
-E|24CS003|CS101
-E|24CS004|CS101
-E|24CS005|CS101
-E|24CS006|CS101
-E|24CS001|MA101
-E|24CS002|MA101
-E|24CS003|MA101
-E|24CS001|PH101
-E|23CS011|CS201
-E|23CS012|CS201
-E|23CS013|CS201
-E|23CS014|CS201
-E|23CS015|CS201
-E|23CS011|CS202
-E|23CS012|CS202
-E|23CS011|MA201
-E|22CS021|CS301
-E|22CS022|CS301
-E|22CS023|CS301
-E|22CS024|CS301
-E|22CS025|CS301
-E|22CS021|MA301
-E|22CS022|MA301
-E|22CS023|MA301
-E|22CS024|MA301
-E|21CS035|MA301
-E|22CS021|CS303
-E|21CS031|CS402
-E|21CS032|CS402
-E|21CS033|CS402
-E|21CS034|CS402
-E|21CS031|CS401
-E|21CS031|CS403
-E|21CS032|CS404
+# Semester IV
+C|CS241AT|Discrete Mathematical Structures and Combinatorics|3|12|MWF|8|1
+C|CV242TA|Environment and Sustainability|3|4|MWF|9|1
+C|ME242TB|Material Science for Engineers|3|4|MWF|9|1
+C|BT242TD|Biomimetics|3|4|MWF|9|1
+C|CD343AI|Design and Analysis of Algorithms|4|12|TR|8|2
+C|CS345AI|Embedded Systems, IoT and Edge AI|4|12|TR|10|2
+C|CS246AT|Communication Networks|4|12|MTWR|12|1
+C|CS248TAA|Graph Theory|3|5|MWF|10|1
+C|CS248TAB|Computer Graphics and Extended Reality|3|5|MWF|10|1
+C|CI248TAB|Quantum Algorithms and Key Distribution|3|5|MWF|10|1
+C|CS248TAD|Natural Language Processing|3|5|MWF|10|1
+C|CS248TAE|Linux Kernel Architecture|3|5|MWF|10|1
+C|CS248TAF|Decision Science|3|5|MWF|10|1
+C|HS248LA|National Service Scheme|1|5|F|14|2
+C|HS248LB|National Cadet Corps (NCC)|1|5|F|14|2
+C|HS248LC|Physical Education: Sports and Athletics|1|5|F|14|2
+C|HS248LD|Music|1|5|F|14|2
+C|HS248LE|Dance|1|5|F|14|2
+C|HS248LF|Theatre (Lights Camera Drama)|1|5|F|14|2
+C|HS248LG|Art Work and Painting|1|5|F|14|2
+C|HS248LH|Photography and Film Making|1|5|F|14|2
+C|CS149BT|Bridge Course: C Programming|0|12|W|14|2
+C|CI241AT|Linear Algebra for Machine Learning and Data Science|3|12|MWF|8|1
+C|CD344AI|Introduction to Data Analytics and Visualization|4|12|TR|10|2
+C|CD248TAA|Principles of Synthetic Data Generation|3|5|MWF|10|1
+C|CD248TAC|Soft Computing|3|5|MWF|10|1
+C|CI344AI|Advanced Artificial Intelligence and Machine Learning|4|12|TR|10|2
+C|CI248TAA|Knowledge Discovery and Retrieval Systems|3|5|MWF|10|1
+C|CI248TAC|AI-driven Software Engineering|3|5|MWF|10|1
+C|CY248TAA|Security Assessment and Penetration Testing|3|5|MWF|10|1
+C|CY248TAB|Essentials of Cybersecurity and Resilience|3|5|MWF|10|1
+
+# Semester VII
+C|HS271TA|Indian Knowledge System|3|12|MWF|9|1
+C|CS372IA|Parallel Architecture and GPU Programming|4|12|TR|9|2
+C|CS373IA|Computer Graphics and Virtual Reality|4|12|TR|11|2
+C|CS374TFA|Deep Learning|3|2|MWF|10|1
+C|CS374TFB|Cyber Security for Industry 4.0|3|3|MWF|10|1
+C|CS374TFC|Application Delivery Controller and Virtualization|3|3|MWF|10|1
+C|CS374TFD|Information Storage Management|3|3|MWF|10|1
+C|CS374TFE|Intelligent Software Defined Networks|3|3|MWF|10|1
+C|CS374TFF|Mathematical Morphology and Applications|3|3|MWF|10|1
+C|AI375TGA|Data and Story Telling|3|3|MWF|11|1
+C|AS375TGB|Aircraft Systems|3|3|MWF|11|1
+C|BT375TGC|Health Care Technology for Engineers|3|3|MWF|11|1
+C|CH375TGD|Green and Hydrogen Technology|3|3|MWF|11|1
+C|CM375TGE|Chemistry of materials and molecular analysis|3|3|MWF|11|1
+C|CS375TGF|Prompt Engineering|3|2|MWF|11|1
+C|CV375TGG|Solid Waste Management and Statutory rules|3|3|MWF|11|1
+C|CV375TGH|Freight Transportation Systems and Logistics|3|3|MWF|11|1
+C|EC375TGI|IoT for smart systems|3|3|MWF|11|1
+C|EE375TGJ|E Mobility|3|3|MWF|11|1
+C|EI375TGK|Disease and Diagnostics an Engineering Perspective|3|3|MWF|11|1
+C|ET375TGL|Space Technology and Applications|3|3|MWF|11|1
+C|IM375TGM|Project Management|3|3|MWF|11|1
+C|IM375TGN|Global Supply chain management|3|3|MWF|11|1
+C|MA375TGO|Statistical methods for engineers|3|3|MWF|11|1
+C|ME375TGP|Industry 5.0|3|3|MWF|11|1
+C|PY375TGQ|Principles of Astrophysics|3|3|MWF|11|1
+C|MA375TGR|Mathematics of Music|3|3|MWF|11|1
+C|HS375TGS|Cognitive Psychology|3|3|MWF|11|1
+C|HS375TGT|Principles & Practices of Cyber Law|3|3|MWF|11|1
+C|CS376SI|Summer Internship|3|12|F|14|3
+
+# Semester VIII
+C|CS481P|Major Project|12|12|MTWRF|9|4
+
+# Semester and L-T-P (lecture, tutorial, practical) credits, from the course
+# pages. Where the scheme tables differ: ME112GL and ME122GL are 1-0-2 there
+# (2-0-1 for ME122GL in the EC stream), CV112TA is 2-1-0. Totals agree.
+# CS222IA is 3-0-0 as in the 16-10-2025 edition; the older one prints 2-0-1.
+# The bridge courses MAT139BT and CS149BT are audit courses with 0 credits
+# (their pages give 2 hours of lectures a week). The CY book prints the
+# semester III codes CV232TA, ME232TB and BT232TD again in semester IV; they are
+# CV242TA, ME242TB and BT242TD here, as in the other three books.
+X|MA211TA|1|3|1|0
+X|MA211TB|1|3|1|0
+X|MA211TC|1|3|1|0
+X|MA211TD|1|3|1|0
+X|MA221TA|2|3|1|0
+X|MA221TB|2|3|1|0
+X|MA221TC|2|3|1|0
+X|MA221TD|2|3|1|0
+X|PY211IA|1|3|0|1
+X|PY211IB|1|3|0|1
+X|PY221IC|2|3|0|1
+X|PY211ID|1|3|0|1
+X|PY211IE|1|3|0|1
+X|CM211IA|1|3|0|1
+X|CM221IB|2|3|0|1
+X|CM221IC|2|3|0|1
+X|CM221ID|2|3|0|1
+X|EC112TA|1|3|0|0
+X|EE112TA|1|3|0|0
+X|ME112TA|1|3|0|0
+X|CS222IA|2|3|0|0
+X|CV112TA|1|3|0|0
+X|ME111DL|1|0|0|1
+X|ME121DL|2|0|0|1
+X|ME112GL|1|2|0|1
+X|ME122GL|2|2|0|1
+X|CI114TA|1|3|0|0
+X|CI124TA|2|3|0|0
+X|CS113ATA|1|3|0|0
+X|CS123ATA|2|3|0|0
+X|CV113ATB|1|3|0|0
+X|CV123ATB|2|3|0|0
+X|EC113ATC|1|3|0|0
+X|EC123ATC|2|3|0|0
+X|EE113ATD|1|3|0|0
+X|EE123ATD|2|3|0|0
+X|ME113ATE|1|3|0|0
+X|ME123ATE|2|3|0|0
+X|AI115AIA|1|2|0|1
+X|AI125AIA|2|2|0|1
+X|CS115AIB|1|2|0|1
+X|CS125AIB|2|2|0|1
+X|CS115BIC|1|2|0|1
+X|CS125BIC|2|2|0|1
+X|IS115AID|1|2|0|1
+X|IS125AID|2|2|0|1
+X|HS111EL|1|0|0|1
+X|HS121EL|2|0|0|1
+X|HS112KS|1|1|0|0
+X|HS122KS|2|1|0|0
+X|HS113KB|1|1|0|0
+X|HS123KB|2|1|0|0
+X|HS114TC|1|1|0|0
+X|HS124TC|2|1|0|0
+X|HS115YL|1|0|0|1
+X|HS125YL|2|0|0|1
+X|MA231TC|3|3|1|0
+X|CV232TA|3|3|0|0
+X|ME232TB|3|3|0|0
+X|BT232TD|3|3|0|0
+X|CS233AI|3|3|0|1
+X|CS234AI|3|3|0|1
+X|CS235AT|3|3|0|0
+X|CS236AT|3|3|0|0
+X|CS238DL|3|0|0|1
+X|MAT139BT|3|2|0|0
+X|CS241AT|4|3|0|0
+X|CV242TA|4|3|0|0
+X|ME242TB|4|3|0|0
+X|BT242TD|4|3|0|0
+X|CD343AI|4|3|0|1
+X|CS345AI|4|3|0|1
+X|CS246AT|4|3|1|0
+X|CS248TAA|4|3|0|0
+X|CS248TAB|4|3|0|0
+X|CI248TAB|4|3|0|0
+X|CS248TAD|4|3|0|0
+X|CS248TAE|4|3|0|0
+X|CS248TAF|4|3|0|0
+X|HS248LA|4|0|0|1
+X|HS248LB|4|0|0|1
+X|HS248LC|4|0|0|1
+X|HS248LD|4|0|0|1
+X|HS248LE|4|0|0|1
+X|HS248LF|4|0|0|1
+X|HS248LG|4|0|0|1
+X|HS248LH|4|0|0|1
+X|CS149BT|4|2|0|0
+X|MA231TF|3|3|1|0
+X|CI241AT|4|3|0|0
+X|CD344AI|4|3|0|1
+X|CD248TAA|4|3|0|0
+X|CD248TAC|4|3|0|0
+X|CI234AI|3|3|0|1
+X|CI344AI|4|3|0|1
+X|CI248TAA|4|3|0|0
+X|CI248TAC|4|3|0|0
+X|CY236AT|3|3|0|0
+X|CY248TAA|4|3|0|0
+X|CY248TAB|4|3|0|0
+X|HS271TA|7|3|0|0
+X|CS372IA|7|3|0|1
+X|CS373IA|7|3|0|1
+X|CS374TFA|7|3|0|0
+X|CS374TFB|7|3|0|0
+X|CS374TFC|7|3|0|0
+X|CS374TFD|7|3|0|0
+X|CS374TFE|7|3|0|0
+X|CS374TFF|7|3|0|0
+X|AI375TGA|7|3|0|0
+X|AS375TGB|7|3|0|0
+X|BT375TGC|7|3|0|0
+X|CH375TGD|7|3|0|0
+X|CM375TGE|7|3|0|0
+X|CS375TGF|7|3|0|0
+X|CV375TGG|7|3|0|0
+X|CV375TGH|7|3|0|0
+X|EC375TGI|7|3|0|0
+X|EE375TGJ|7|3|0|0
+X|EI375TGK|7|3|0|0
+X|ET375TGL|7|3|0|0
+X|IM375TGM|7|3|0|0
+X|IM375TGN|7|3|0|0
+X|MA375TGO|7|3|0|0
+X|ME375TGP|7|3|0|0
+X|PY375TGQ|7|3|0|0
+X|MA375TGR|7|3|0|0
+X|HS375TGS|7|3|0|0
+X|HS375TGT|7|3|0|0
+X|CS376SI|7|0|0|3
+X|CS481P|8|0|0|12
+
+# Scheme tables. Semesters I and II: 8 rows, 20 credits. III and IV: 8 rows, 22
+# credits, the last row an audit course. VII: 6 rows, 20; VIII: 1 row, 12.
+# ME113ATE and ME123ATE are open to all but the mechanical cluster (AS, CH, IM,
+# ME).
+R|CS|1|1|Fundamentals of Linear Algebra, Calculus and Statistics|MA211TC
+R|CS|1|2|Chemistry of Smart Materials and Devices|CM211IA
+R|CS|1|3|Computer Aided Engineering Graphics|ME112GL
+R|CS|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD,ME113ATE
+R|CS|1|5|Programming Languages Course|AI115AIA,CS115AIB,CS115BIC,IS115AID
+R|CS|1|6|Communicative English - I|HS111EL
+R|CS|1|7|Fundamentals of Indian Constitution|HS114TC
+R|CS|1|8|Scientific Foundations of Health: Yoga Practice|HS115YL
+R|CS|2|1|Number Theory, Vector Calculus and Computational Methods|MA221TC
+R|CS|2|2|Quantum Physics for Engineers|PY221IC
+R|CS|2|3|Principles of Programming Using C|CS222IA
+R|CS|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD,ME123ATE
+R|CS|2|5|AI Foundation for Engineers|CI124TA
+R|CS|2|6|Communicative English - II|HS121EL
+R|CS|2|7|Kannada (Samskruthika or Balake)|HS122KS,HS123KB
+R|CS|2|8|IDEA Lab (Idea Development, Evaluation & Application)|ME121DL
+R|CS|3|1|Linear Algebra and Probability Theory|MA231TC
+R|CS|3|2|Environment and Sustainability / Material Science for Engineers / Biomimetics|CV232TA,ME232TB,BT232TD
+R|CS|3|3|Data Structures|CS233AI
+R|CS|3|4|Applied Digital Logic Design and Computer Organization|CS234AI
+R|CS|3|5|Principles of Operating Systems|CS235AT
+R|CS|3|6|Quantum Computing Essentials|CS236AT
+R|CS|3|7|Applied Design Thinking Lab|CS238DL
+R|CS|3|8|Bridge Course: Mathematics|MAT139BT
+R|CS|4|1|Discrete Mathematical Structures and Combinatorics|CS241AT
+R|CS|4|2|Environment and Sustainability / Material Science for Engineers / Biomimetics|CV242TA,ME242TB,BT242TD
+R|CS|4|3|Design and Analysis of Algorithms|CD343AI
+R|CS|4|4|Embedded Systems, IoT and Edge AI|CS345AI
+R|CS|4|5|Communication Networks|CS246AT
+R|CS|4|6|Professional Electives|CS248TAA,CS248TAB,CI248TAB,CS248TAD,CS248TAE,CS248TAF
+R|CS|4|7|AE Course|HS248LA,HS248LB,HS248LC,HS248LD,HS248LE,HS248LF,HS248LG,HS248LH
+R|CS|4|8|Bridge Course: C Programming|CS149BT
+R|BT|1|1|Fundamentals of Linear Algebra, Calculus and Statistics|MA211TC
+R|BT|1|2|Chemistry of Smart Materials and Devices|CM211IA
+R|BT|1|3|Computer Aided Engineering Graphics|ME112GL
+R|BT|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD,ME113ATE
+R|BT|1|5|Programming Languages Course|AI115AIA,CS115AIB,CS115BIC,IS115AID
+R|BT|1|6|Communicative English - I|HS111EL
+R|BT|1|7|Fundamentals of Indian Constitution|HS114TC
+R|BT|1|8|Scientific Foundations of Health: Yoga Practice|HS115YL
+R|BT|2|1|Number Theory, Vector Calculus and Computational Methods|MA221TC
+R|BT|2|2|Quantum Physics for Engineers|PY221IC
+R|BT|2|3|Principles of Programming Using C|CS222IA
+R|BT|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD,ME123ATE
+R|BT|2|5|AI Foundation for Engineers|CI124TA
+R|BT|2|6|Communicative English - II|HS121EL
+R|BT|2|7|Kannada (Samskruthika or Balake)|HS122KS,HS123KB
+R|BT|2|8|IDEA Lab (Idea Development, Evaluation & Application)|ME121DL
+R|CD|1|1|Fundamentals of Linear Algebra, Calculus and Statistics|MA211TC
+R|CD|1|2|Chemistry of Smart Materials and Devices|CM211IA
+R|CD|1|3|Computer Aided Engineering Graphics|ME112GL
+R|CD|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD,ME113ATE
+R|CD|1|5|Programming Languages Course|AI115AIA,CS115AIB,CS115BIC,IS115AID
+R|CD|1|6|Communicative English - I|HS111EL
+R|CD|1|7|Fundamentals of Indian Constitution|HS114TC
+R|CD|1|8|Scientific Foundations of Health: Yoga Practice|HS115YL
+R|CD|2|1|Number Theory, Vector Calculus and Computational Methods|MA221TC
+R|CD|2|2|Quantum Physics for Engineers|PY221IC
+R|CD|2|3|Principles of Programming Using C|CS222IA
+R|CD|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD,ME123ATE
+R|CD|2|5|AI Foundation for Engineers|CI124TA
+R|CD|2|6|Communicative English - II|HS121EL
+R|CD|2|7|Kannada (Samskruthika or Balake)|HS122KS,HS123KB
+R|CD|2|8|IDEA Lab (Idea Development, Evaluation & Application)|ME121DL
+R|CD|3|1|Probability and Statistics for Machine Learning and Data Science|MA231TF
+R|CD|3|2|Environment and Sustainability / Material Science for Engineers / Biomimetics|CV232TA,ME232TB,BT232TD
+R|CD|3|3|Data Structures|CS233AI
+R|CD|3|4|Applied Digital Logic Design and Computer Organization|CS234AI
+R|CD|3|5|Principles of Operating Systems|CS235AT
+R|CD|3|6|Quantum Computing Essentials|CS236AT
+R|CD|3|7|Applied Design Thinking Lab|CS238DL
+R|CD|3|8|Bridge Course: Mathematics|MAT139BT
+R|CD|4|1|Linear Algebra for Machine Learning and Data Science|CI241AT
+R|CD|4|2|Environment and Sustainability / Material Science for Engineers / Biomimetics|CV242TA,ME242TB,BT242TD
+R|CD|4|3|Design and Analysis of Algorithms|CD343AI
+R|CD|4|4|Introduction to Data Analytics and Visualization|CD344AI
+R|CD|4|5|Communication Networks|CS246AT
+R|CD|4|6|Professional Core Electives I|CD248TAA,CS248TAB,CI248TAB,CD248TAC,CS248TAE
+R|CD|4|7|AE Course|HS248LA,HS248LB,HS248LC,HS248LD,HS248LE,HS248LF,HS248LG,HS248LH
+R|CD|4|8|Bridge Course: C Programming|CS149BT
+R|CY|1|1|Fundamentals of Linear Algebra, Calculus and Statistics|MA211TC
+R|CY|1|2|Chemistry of Smart Materials and Devices|CM211IA
+R|CY|1|3|Computer Aided Engineering Graphics|ME112GL
+R|CY|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD,ME113ATE
+R|CY|1|5|Programming Languages Course|AI115AIA,CS115AIB,CS115BIC,IS115AID
+R|CY|1|6|Communicative English - I|HS111EL
+R|CY|1|7|Fundamentals of Indian Constitution|HS114TC
+R|CY|1|8|Scientific Foundations of Health: Yoga Practice|HS115YL
+R|CY|2|1|Number Theory, Vector Calculus and Computational Methods|MA221TC
+R|CY|2|2|Quantum Physics for Engineers|PY221IC
+R|CY|2|3|Principles of Programming Using C|CS222IA
+R|CY|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD,ME123ATE
+R|CY|2|5|AI Foundation for Engineers|CI124TA
+R|CY|2|6|Communicative English - II|HS121EL
+R|CY|2|7|Kannada (Samskruthika or Balake)|HS122KS,HS123KB
+R|CY|2|8|IDEA Lab (Idea Development, Evaluation & Application)|ME121DL
+R|CY|3|1|Linear Algebra and Probability Theory|MA231TC
+R|CY|3|2|Environment and Sustainability / Material Science for Engineers / Biomimetics|CV232TA,ME232TB,BT232TD
+R|CY|3|3|Data Structures|CS233AI
+R|CY|3|4|Applied Digital Logic Design and Computer Organization|CS234AI
+R|CY|3|5|Principles of Operating Systems|CS235AT
+R|CY|3|6|Foundations of Cryptography|CY236AT
+R|CY|3|7|Applied Design Thinking Lab|CS238DL
+R|CY|3|8|Bridge Course: Mathematics|MAT139BT
+R|CY|4|1|Discrete Mathematical Structures and Combinatorics|CS241AT
+R|CY|4|2|Environment and Sustainability / Material Science for Engineers / Biomimetics|CV242TA,ME242TB,BT242TD
+R|CY|4|3|Design and Analysis of Algorithms|CD343AI
+R|CY|4|4|Embedded Systems, IoT and Edge AI|CS345AI
+R|CY|4|5|Communication Networks|CS246AT
+R|CY|4|6|Professional Electives|CY248TAA,CY248TAB,CD248TAC,CS248TAD,CS248TAE
+R|CY|4|7|AE Course|HS248LA,HS248LB,HS248LC,HS248LD,HS248LE,HS248LF,HS248LG,HS248LH
+R|CY|4|8|Bridge Course: C Programming|CS149BT
+R|CI|1|1|Fundamentals of Linear Algebra, Calculus and Statistics|MA211TC
+R|CI|1|2|Chemistry of Smart Materials and Devices|CM211IA
+R|CI|1|3|Computer Aided Engineering Graphics|ME112GL
+R|CI|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD,ME113ATE
+R|CI|1|5|Programming Languages Course|AI115AIA,CS115AIB,CS115BIC,IS115AID
+R|CI|1|6|Communicative English - I|HS111EL
+R|CI|1|7|Fundamentals of Indian Constitution|HS114TC
+R|CI|1|8|Scientific Foundations of Health: Yoga Practice|HS115YL
+R|CI|2|1|Number Theory, Vector Calculus and Computational Methods|MA221TC
+R|CI|2|2|Quantum Physics for Engineers|PY221IC
+R|CI|2|3|Principles of Programming Using C|CS222IA
+R|CI|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD,ME123ATE
+R|CI|2|5|AI Foundation for Engineers|CI124TA
+R|CI|2|6|Communicative English - II|HS121EL
+R|CI|2|7|Kannada (Samskruthika or Balake)|HS122KS,HS123KB
+R|CI|2|8|IDEA Lab (Idea Development, Evaluation & Application)|ME121DL
+R|CI|3|1|Probability and Statistics for Machine Learning and Data Science|MA231TF
+R|CI|3|2|Environment and Sustainability / Material Science for Engineers / Biomimetics|CV232TA,ME232TB,BT232TD
+R|CI|3|3|Data Structures|CS233AI
+R|CI|3|4|Design Principles of Cyber Physical Systems|CI234AI
+R|CI|3|5|Principles of Operating Systems|CS235AT
+R|CI|3|6|Quantum Computing Essentials|CS236AT
+R|CI|3|7|Applied Design Thinking Lab|CS238DL
+R|CI|3|8|Bridge Course: Mathematics|MAT139BT
+R|CI|4|1|Linear Algebra for Machine Learning and Data Science|CI241AT
+R|CI|4|2|Environment and Sustainability / Material Science for Engineers / Biomimetics|CV242TA,ME242TB,BT242TD
+R|CI|4|3|Design and Analysis of Algorithms|CD343AI
+R|CI|4|4|Advanced Artificial Intelligence and Machine Learning|CI344AI
+R|CI|4|5|Communication Networks|CS246AT
+R|CI|4|6|Professional Electives|CD248TAA,CI248TAA,CI248TAB,CI248TAC,CS248TAE
+R|CI|4|7|AE Course|HS248LA,HS248LB,HS248LC,HS248LD,HS248LE,HS248LF,HS248LG,HS248LH
+R|CI|4|8|Bridge Course: C Programming|CS149BT
+R|EC|1|1|Fundamentals of Linear Algebra, Calculus and Numerical Methods|MA211TA
+R|EC|1|2|Condensed Matter Physics for Engineers|PY211IA
+R|EC|1|3|Basic Electronics|EC112TA
+R|EC|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD,ME113ATE
+R|EC|1|5|AI Foundation for Engineers|CI114TA
+R|EC|1|6|Communicative English - I|HS111EL
+R|EC|1|7|Kannada (Samskruthika or Balake)|HS112KS,HS113KB
+R|EC|1|8|IDEA Lab (Idea Development, Evaluation & Application)|ME111DL
+R|EC|2|1|Vector Calculus, Laplace Transform and Numerical Methods|MA221TA
+R|EC|2|2|Chemistry of Functional Materials|CM221IB
+R|EC|2|3|Computer Aided Engineering Graphics|ME122GL
+R|EC|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD,ME123ATE
+R|EC|2|5|Programming Languages Course|AI125AIA,CS125AIB,CS125BIC,IS125AID
+R|EC|2|6|Communicative English - II|HS121EL
+R|EC|2|7|Fundamentals of Indian Constitution|HS124TC
+R|EC|2|8|Scientific Foundations of Health: Yoga Practice|HS125YL
+R|EE|1|1|Fundamentals of Linear Algebra, Calculus and Numerical Methods|MA211TA
+R|EE|1|2|Physics of Electrical and Electronic Materials|PY211IE
+R|EE|1|3|Elements of Electrical Engineering|EE112TA
+R|EE|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD,ME113ATE
+R|EE|1|5|AI Foundation for Engineers|CI114TA
+R|EE|1|6|Communicative English - I|HS111EL
+R|EE|1|7|Kannada (Samskruthika or Balake)|HS112KS,HS113KB
+R|EE|1|8|IDEA Lab (Idea Development, Evaluation & Application)|ME111DL
+R|EE|2|1|Vector Calculus, Laplace Transform and Numerical Methods|MA221TA
+R|EE|2|2|Chemistry of Functional Materials|CM221IB
+R|EE|2|3|Computer Aided Engineering Graphics|ME122GL
+R|EE|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD,ME123ATE
+R|EE|2|5|Programming Languages Course|AI125AIA,CS125AIB,CS125BIC,IS125AID
+R|EE|2|6|Communicative English - II|HS121EL
+R|EE|2|7|Fundamentals of Indian Constitution|HS124TC
+R|EE|2|8|Scientific Foundations of Health: Yoga Practice|HS125YL
+R|ET|1|1|Fundamentals of Linear Algebra, Calculus and Numerical Methods|MA211TA
+R|ET|1|2|Condensed Matter Physics for Engineers|PY211IA
+R|ET|1|3|Basic Electronics|EC112TA
+R|ET|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD,ME113ATE
+R|ET|1|5|AI Foundation for Engineers|CI114TA
+R|ET|1|6|Communicative English - I|HS111EL
+R|ET|1|7|Kannada (Samskruthika or Balake)|HS112KS,HS113KB
+R|ET|1|8|IDEA Lab (Idea Development, Evaluation & Application)|ME111DL
+R|ET|2|1|Vector Calculus, Laplace Transform and Numerical Methods|MA221TA
+R|ET|2|2|Chemistry of Functional Materials|CM221IB
+R|ET|2|3|Computer Aided Engineering Graphics|ME122GL
+R|ET|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD,ME123ATE
+R|ET|2|5|Programming Languages Course|AI125AIA,CS125AIB,CS125BIC,IS125AID
+R|ET|2|6|Communicative English - II|HS121EL
+R|ET|2|7|Fundamentals of Indian Constitution|HS124TC
+R|ET|2|8|Scientific Foundations of Health: Yoga Practice|HS125YL
+R|AS|1|1|Fundamentals of Linear Algebra, Calculus and Differential Equations|MA211TB
+R|AS|1|2|Classical Physics for Engineers|PY211IB
+R|AS|1|3|Elements of Mechanical Engineering|ME112TA
+R|AS|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD
+R|AS|1|5|AI Foundation for Engineers|CI114TA
+R|AS|1|6|Communicative English - I|HS111EL
+R|AS|1|7|Kannada (Samskruthika or Balake)|HS112KS,HS113KB
+R|AS|1|8|IDEA Lab (Idea Development, Evaluation & Application)|ME111DL
+R|AS|2|1|Vector Calculus and Computational Methods|MA221TB
+R|AS|2|2|Chemistry of Engineering Materials|CM221IC
+R|AS|2|3|Computer Aided Engineering Graphics|ME122GL
+R|AS|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD
+R|AS|2|5|Programming Languages Course|AI125AIA,CS125AIB,CS125BIC,IS125AID
+R|AS|2|6|Communicative English - II|HS121EL
+R|AS|2|7|Fundamentals of Indian Constitution|HS124TC
+R|AS|2|8|Scientific Foundations of Health: Yoga Practice|HS125YL
+R|CH|1|1|Fundamentals of Linear Algebra, Calculus and Differential Equations|MA211TB
+R|CH|1|2|Classical Physics for Engineers|PY211IB
+R|CH|1|3|Elements of Mechanical Engineering|ME112TA
+R|CH|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD
+R|CH|1|5|AI Foundation for Engineers|CI114TA
+R|CH|1|6|Communicative English - I|HS111EL
+R|CH|1|7|Kannada (Samskruthika or Balake)|HS112KS,HS113KB
+R|CH|1|8|IDEA Lab (Idea Development, Evaluation & Application)|ME111DL
+R|CH|2|1|Vector Calculus and Computational Methods|MA221TB
+R|CH|2|2|Chemistry of Engineering Materials|CM221IC
+R|CH|2|3|Computer Aided Engineering Graphics|ME122GL
+R|CH|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD
+R|CH|2|5|Programming Languages Course|AI125AIA,CS125AIB,CS125BIC,IS125AID
+R|CH|2|6|Communicative English - II|HS121EL
+R|CH|2|7|Fundamentals of Indian Constitution|HS124TC
+R|CH|2|8|Scientific Foundations of Health: Yoga Practice|HS125YL
+R|IM|1|1|Fundamentals of Linear Algebra, Calculus and Differential Equations|MA211TB
+R|IM|1|2|Classical Physics for Engineers|PY211IB
+R|IM|1|3|Elements of Mechanical Engineering|ME112TA
+R|IM|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD
+R|IM|1|5|AI Foundation for Engineers|CI114TA
+R|IM|1|6|Communicative English - I|HS111EL
+R|IM|1|7|Kannada (Samskruthika or Balake)|HS112KS,HS113KB
+R|IM|1|8|IDEA Lab (Idea Development, Evaluation & Application)|ME111DL
+R|IM|2|1|Vector Calculus and Computational Methods|MA221TB
+R|IM|2|2|Chemistry of Engineering Materials|CM221IC
+R|IM|2|3|Computer Aided Engineering Graphics|ME122GL
+R|IM|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD
+R|IM|2|5|Programming Languages Course|AI125AIA,CS125AIB,CS125BIC,IS125AID
+R|IM|2|6|Communicative English - II|HS121EL
+R|IM|2|7|Fundamentals of Indian Constitution|HS124TC
+R|IM|2|8|Scientific Foundations of Health: Yoga Practice|HS125YL
+R|ME|1|1|Fundamentals of Linear Algebra, Calculus and Differential Equations|MA211TB
+R|ME|1|2|Classical Physics for Engineers|PY211IB
+R|ME|1|3|Elements of Mechanical Engineering|ME112TA
+R|ME|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD
+R|ME|1|5|AI Foundation for Engineers|CI114TA
+R|ME|1|6|Communicative English - I|HS111EL
+R|ME|1|7|Kannada (Samskruthika or Balake)|HS112KS,HS113KB
+R|ME|1|8|IDEA Lab (Idea Development, Evaluation & Application)|ME111DL
+R|ME|2|1|Vector Calculus and Computational Methods|MA221TB
+R|ME|2|2|Chemistry of Engineering Materials|CM221IC
+R|ME|2|3|Computer Aided Engineering Graphics|ME122GL
+R|ME|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD
+R|ME|2|5|Programming Languages Course|AI125AIA,CS125AIB,CS125BIC,IS125AID
+R|ME|2|6|Communicative English - II|HS121EL
+R|ME|2|7|Fundamentals of Indian Constitution|HS124TC
+R|ME|2|8|Scientific Foundations of Health: Yoga Practice|HS125YL
+R|CV|1|1|Applied Mathematics - I|MA211TD
+R|CV|1|2|Applied Physics for Engineers|PY211ID
+R|CV|1|3|Engineering Mechanics|CV112TA
+R|CV|1|4|Engineering Science Course - I|CS113ATA,CV113ATB,EC113ATC,EE113ATD,ME113ATE
+R|CV|1|5|AI Foundation for Engineers|CI114TA
+R|CV|1|6|Communicative English - I|HS111EL
+R|CV|1|7|Kannada (Samskruthika or Balake)|HS112KS,HS113KB
+R|CV|1|8|IDEA Lab (Idea Development, Evaluation & Application)|ME111DL
+R|CV|2|1|Applied Mathematics - II|MA221TD
+R|CV|2|2|Engineering and Environmental Chemistry|CM221ID
+R|CV|2|3|Computer Aided Engineering Graphics|ME122GL
+R|CV|2|4|Engineering Science Course - II|CS123ATA,CV123ATB,EC123ATC,EE123ATD,ME123ATE
+R|CV|2|5|Programming Languages Course|AI125AIA,CS125AIB,CS125BIC,IS125AID
+R|CV|2|6|Communicative English - II|HS121EL
+R|CV|2|7|Fundamentals of Indian Constitution|HS124TC
+R|CV|2|8|Scientific Foundations of Health: Yoga Practice|HS125YL
+R|CS22|7|1|Indian Knowledge System|HS271TA
+R|CS22|7|2|Parallel Architecture and GPU Programming|CS372IA
+R|CS22|7|3|Computer Graphics and Virtual Reality|CS373IA
+R|CS22|7|4|Professional Core Elective - IV (Group F)|CS374TFA,CS374TFB,CS374TFC,CS374TFD,CS374TFE,CS374TFF
+R|CS22|7|5|Institutional Electives - II (Group G)|AI375TGA,AS375TGB,BT375TGC,CH375TGD,CM375TGE,CS375TGF,CV375TGG,CV375TGH,EC375TGI,EE375TGJ,EI375TGK,ET375TGL,IM375TGM,IM375TGN,MA375TGO,ME375TGP,PY375TGQ,MA375TGR,HS375TGS,HS375TGT
+R|CS22|7|6|Summer Internship|CS376SI
+R|CS22|8|1|Major Project|CS481P
+
+# Prerequisites. The books state none. These links are this project's own
+# reading of the syllabus, not an RVCE rule. None for CS22, whose earlier
+# semesters are not here.
+# The mathematics courses of a stream build on each other.
+P|MA221TA|MA211TA
+P|MA221TB|MA211TB
+P|MA221TC|MA211TC
+P|MA221TD|MA211TD
+# Communicative English II continues I.
+P|HS121EL|HS111EL
+# Next course of the mathematics sequence: eigenvalues and integrals come from
+# MA211TC, which MA221TC needs.
+P|MA231TC|MA221TC
+P|MA231TF|MA221TC
+# Lists, stacks, queues and trees are written with the pointers, structures and
+# dynamic memory of the C course.
+P|CS233AI|CS222IA
+# Its last unit applies linear algebra in probability and statistics.
+P|CI241AT|MA231TF
+# Analyses and extends algorithms on trees, heaps and graphs.
+P|CD343AI|CS233AI
+# Adjacency lists, binary trees and graph algorithms.
+P|CS248TAA|CS233AI
+# ARM processors, memory and interrupts follow computer organization.
+P|CS345AI|CS234AI
+# Search, learning and neural networks are introduced in the first-year AI course.
+P|CI344AI|CI124TA
+P|CS248TAD|CI124TA
+P|CD248TAC|CI124TA
+# Fits data to distributions and compares them statistically.
+P|CD248TAA|MA231TF
+# Processes, scheduling and memory management, inside a real kernel.
+P|CS248TAE|CS235AT
+# Algorithms on qubits, gates and entangled states.
+P|CI248TAB|CS236AT
+# Attacks on systems whose protection is taught in cryptography.
+P|CY248TAA|CY236AT
+
+# ---- Sample data: invented students and requests, not from RVCE ----
+# First-year students have passed nothing yet. Second-year students passed the
+# first year, most of them except one to three courses that they take again; in
+# CS, CD, CI and CY they also take semester III. For the fourth-year students of
+# CS22 no passed courses are recorded, as semesters I to VI are not here.
+S|1RV23CS001|Rehan Kapoor|4||CS22
+S|1RV23CS002|Shreya Banerjee|4||CS22
+S|1RV23CS003|Vivek Naidu|4||CS22
+S|1RV23CS004|Fatima Begum|4||CS22
+S|1RV25AS001|Lakshmi Krishnan|2|PY211IB,ME112TA,CS113ATA,HS111EL,HS113KB,CM221IC,ME122GL,EC123ATC,CS125BIC,HS121EL,HS124TC,HS125YL|AS
+S|1RV25CD001|Harsh Vardhan|2|MA211TC,CM211IA,ME112GL,CS113ATA,AI115AIA,HS111EL,HS114TC,HS115YL,MA221TC,PY221IC,CS222IA,EC123ATC,CI124TA,HS121EL,HS123KB,ME121DL|CD
+S|1RV25CI001|Nikhil Agarwal|2|MA211TC,CM211IA,ME112GL,IS115AID,HS114TC,HS115YL,MA221TC,PY221IC,CS222IA,EC123ATC,CI124TA,HS122KS,ME121DL|CI
+S|1RV25CS001|Siddharth Rao|2|CM211IA,ME112GL,EC113ATC,HS111EL,HS114TC,HS115YL,PY221IC,CS222IA,CV123ATB,CI124TA,HS121EL,HS123KB,ME121DL|CS
+S|1RV25CS002|Zoya Khan|2|MA211TC,ME112GL,EE113ATD,CS115BIC,HS111EL,HS114TC,HS115YL,MA221TC,PY221IC,CS222IA,ME123ATE,CI124TA,HS121EL,HS122KS,ME121DL|CS
+S|1RV25CS003|Tanvi Shetty|2|MA211TC,CM211IA,ME112GL,EC113ATC,CS115AIB,HS111EL,HS114TC,HS115YL,MA221TC,PY221IC,CS222IA,EE123ATD,CI124TA,HS121EL,HS122KS,ME121DL|CS
+S|1RV25CV001|Karan Sethi|2|MA211TD,PY211ID,EC113ATC,CI114TA,HS111EL,HS112KS,ME111DL,MA221TD,CM221ID,ME122GL,EE123ATD,CS125AIB,HS121EL,HS124TC,HS125YL|CV
+S|1RV25CY001|Nandini Prakash|2|MA211TC,CM211IA,ME112GL,EE113ATD,IS115AID,HS111EL,HS114TC,HS115YL,MA221TC,PY221IC,CS222IA,CV123ATB,CI124TA,HS121EL,HS122KS,ME121DL|CY
+S|1RV25EC001|Riya Chatterjee|2|PY211IA,CV113ATB,CI114TA,HS111EL,HS113KB,ME111DL,CM221IB,ME122GL,CS123ATA,AI125AIA,HS121EL,HS124TC,HS125YL|EC
+S|1RV25EE001|Dev Malhotra|2|MA211TA,PY211IE,EE112TA,CI114TA,HS111EL,HS112KS,ME111DL,MA221TA,CM221IB,ME122GL,EC123ATC,IS125AID,HS121EL,HS124TC,HS125YL|EE
+S|1RV25ME001|Anika Bhat|2|MA211TB,ME112TA,EE113ATD,CI114TA,HS111EL,ME111DL,MA221TB,CM221IC,ME122GL,CS123ATA,AI125AIA,HS121EL,HS124TC,HS125YL|ME
+S|1RV26AS001|Imran Sheikh|1||AS
+S|1RV26AS002|Ishita Kamath|1||AS
+S|1RV26BT001|Rohan Gupta|1||BT
+S|1RV26BT002|Meera Pillai|1||BT
+S|1RV26CD001|Ishaan Verma|1||CD
+S|1RV26CD002|Saanvi Rao|1||CD
+S|1RV26CH001|Rahul Shenoy|1||CH
+S|1RV26CH002|Maya Dsouza|1||CH
+S|1RV26CI001|Vihaan Joshi|1||CI
+S|1RV26CS001|Aarav Mehta|1||CS
+S|1RV26CS002|Diya Sharma|1||CS
+S|1RV26CS003|Kabir Nair|1||CS
+S|1RV26CS004|Ananya Iyer|1||CS
+S|1RV26CV001|Pooja Hegde|1||CV
+S|1RV26CY001|Arjun Desai|1||CY
+S|1RV26CY002|Kavya Menon|1||CY
+S|1RV26EC001|Tara Kulkarni|1||EC
+S|1RV26EE001|Neha Patil|1||EE
+S|1RV26ET001|Varun Gowda|1||ET
+S|1RV26ET002|Sneha Murthy|1||ET
+S|1RV26IM001|Aditya Bose|1||IM
+S|1RV26IM002|Nisha Reddy|1||IM
+S|1RV26ME001|Farhan Qureshi|1||ME
+
+# Requests. CS113ATA, AI115AIA and HS113KB fill up; later requests wait, second-
+# year students first. BT232TD (semester III) and CS375TGF (VII) fill up too.
+E|1RV26CD001|CS113ATA
+E|1RV26EC001|CS113ATA
+E|1RV26ME001|CS113ATA
+E|1RV26BT001|CS113ATA
+E|1RV26CV001|CS113ATA
+E|1RV25EE001|CS113ATA
+E|1RV26AS001|CS113ATA
+E|1RV26CS001|AI115AIA
+E|1RV26CS002|AI115AIA
+E|1RV26CI001|AI115AIA
+E|1RV26CY001|AI115AIA
+E|1RV26CS003|AI115AIA
+E|1RV25CS001|AI115AIA
+E|1RV26BT002|AI115AIA
+E|1RV26ET001|HS113KB
+E|1RV26AS001|HS113KB
+E|1RV26IM001|HS113KB
+E|1RV26CH001|HS113KB
+E|1RV25ME001|HS113KB
+E|1RV26CS001|EC113ATC
+E|1RV26CS002|EC113ATC
+E|1RV26CI001|EC113ATC
+E|1RV26CS003|EE113ATD
+E|1RV26CY001|EE113ATD
+E|1RV26CH001|EE113ATD
+E|1RV25CI001|EE113ATD
+E|1RV26IM001|CV113ATB
+E|1RV26ET001|CV113ATB
+E|1RV26BT002|ME113ATE
+E|1RV26EE001|ME113ATE
+E|1RV26CD001|CS115AIB
+E|1RV26BT001|CS115BIC
+E|1RV26CD002|CS115BIC
+E|1RV26CY002|IS115AID
+E|1RV26EC001|HS112KS
+E|1RV26ME001|HS112KS
+E|1RV26EE001|HS112KS
+E|1RV26CV001|HS112KS
+E|1RV26CS001|MA211TC
+E|1RV26CS002|MA211TC
+E|1RV26CS003|MA211TC
+E|1RV26CS004|MA211TC
+E|1RV26CD001|MA211TC
+E|1RV26BT001|MA211TC
+E|1RV26CI001|MA211TC
+E|1RV25CS001|MA211TC
+E|1RV26CS001|CM211IA
+E|1RV26CS002|CM211IA
+E|1RV26CS003|CM211IA
+E|1RV26CD001|CM211IA
+E|1RV26BT001|CM211IA
+E|1RV26CI001|CM211IA
+E|1RV25CS002|CM211IA
+E|1RV26CS001|ME112GL
+E|1RV26CS003|ME112GL
+E|1RV26CD001|ME112GL
+E|1RV26CY001|ME112GL
+E|1RV26CS001|HS114TC
+E|1RV26CS002|HS114TC
+E|1RV26CI001|HS114TC
+E|1RV26CS001|HS115YL
+E|1RV26CD001|HS115YL
+E|1RV26BT001|HS115YL
+E|1RV26EC001|MA211TA
+E|1RV26EE001|MA211TA
+E|1RV26ET001|MA211TA
+E|1RV26ET002|MA211TA
+E|1RV25EC001|MA211TA
+E|1RV26EC001|PY211IA
+E|1RV26ET001|PY211IA
+E|1RV26EC001|EC112TA
+E|1RV26ET001|EC112TA
+E|1RV25EC001|EC112TA
+E|1RV26EE001|PY211IE
+E|1RV26EE001|EE112TA
+E|1RV26ME001|MA211TB
+E|1RV26AS001|MA211TB
+E|1RV26CH001|MA211TB
+E|1RV26IM001|MA211TB
+E|1RV25AS001|MA211TB
+E|1RV26ME001|PY211IB
+E|1RV26AS001|PY211IB
+E|1RV26IM001|PY211IB
+E|1RV25ME001|PY211IB
+E|1RV26ME001|ME112TA
+E|1RV26CH001|ME112TA
+E|1RV26IM001|ME112TA
+E|1RV26CV001|MA211TD
+E|1RV26CV001|PY211ID
+E|1RV26CV001|CV112TA
+E|1RV25CV001|CV112TA
+E|1RV26EC001|CI114TA
+E|1RV26EE001|CI114TA
+E|1RV26ET001|CI114TA
+E|1RV26ME001|CI114TA
+E|1RV26AS001|CI114TA
+E|1RV26CV001|CI114TA
+E|1RV25AS001|CI114TA
+E|1RV26EC001|ME111DL
+E|1RV26ME001|ME111DL
+E|1RV26IM001|ME111DL
+E|1RV26CV001|ME111DL
+E|1RV25AS001|ME111DL
+E|1RV26CS001|HS111EL
+E|1RV26CS002|HS111EL
+E|1RV26CD001|HS111EL
+E|1RV26BT001|HS111EL
+E|1RV26EC001|HS111EL
+E|1RV26EE001|HS111EL
+E|1RV26ME001|HS111EL
+E|1RV26CV001|HS111EL
+E|1RV26AS001|HS111EL
+E|1RV25CI001|HS111EL
+E|1RV25CD001|MA231TF
+E|1RV25CD001|BT232TD
+E|1RV25CD001|CS233AI
+E|1RV25CD001|CS234AI
+E|1RV25CD001|CS235AT
+E|1RV25CD001|CS236AT
+E|1RV25CD001|CS238DL
+E|1RV25CD001|MAT139BT
+E|1RV25CY001|MA231TC
+E|1RV25CY001|BT232TD
+E|1RV25CY001|CS233AI
+E|1RV25CY001|CS234AI
+E|1RV25CY001|CS235AT
+E|1RV25CY001|CY236AT
+E|1RV25CY001|CS238DL
+E|1RV25CY001|MAT139BT
+E|1RV25CS002|MA231TC
+E|1RV25CS002|BT232TD
+E|1RV25CS002|CS233AI
+E|1RV25CS002|CS235AT
+E|1RV25CS002|CS236AT
+E|1RV25CS002|CS238DL
+E|1RV25CS002|MAT139BT
+E|1RV25CI001|MA231TF
+E|1RV25CI001|CV232TA
+E|1RV25CI001|CS233AI
+E|1RV25CI001|CS235AT
+E|1RV25CI001|CS236AT
+E|1RV25CI001|CS238DL
+E|1RV25CI001|MAT139BT
+E|1RV25CS001|CS234AI
+E|1RV25CS001|CS236AT
+E|1RV25CS001|CS238DL
+E|1RV25CS001|MAT139BT
+E|1RV23CS001|HS271TA
+E|1RV23CS001|CS372IA
+E|1RV23CS001|CS373IA
+E|1RV23CS001|CS374TFA
+E|1RV23CS001|CS375TGF
+E|1RV23CS001|CS376SI
+E|1RV23CS002|HS271TA
+E|1RV23CS002|CS372IA
+E|1RV23CS002|CS373IA
+E|1RV23CS002|CS374TFA
+E|1RV23CS002|CS375TGF
+E|1RV23CS002|CS376SI
+E|1RV23CS003|HS271TA
+E|1RV23CS003|CS372IA
+E|1RV23CS003|CS373IA
+E|1RV23CS003|CS374TFB
+E|1RV23CS003|CS375TGF
+E|1RV23CS003|CS376SI
+E|1RV23CS004|HS271TA
+E|1RV23CS004|CS376SI

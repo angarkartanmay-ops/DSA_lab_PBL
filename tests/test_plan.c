@@ -15,7 +15,7 @@ static void load(void)
     char err[256] = "";
     registry_free(&R);
     registry_init(&R);
-    int rc = registry_load(&R, "data/catalog.txt", err, sizeof err);
+    int rc = registry_load(&R, "tests/data/department.txt", err, sizeof err);
     if (rc != 0)
         fprintf(stderr, "  %s\n", err);
     CHECK(rc == 0);
@@ -25,24 +25,24 @@ static void test_students(void)
 {
     int s, promoted;
     load();
-    CHECK(registry_add_student(&R, NULL, "Neha Joshi", 1, NULL, 0, &s) == R_OK);
+    CHECK(registry_add_student(&R, NULL, "Neha Joshi", 1, -1, NULL, 0, &s) == R_OK);
     CHECK(strcmp(R.s[s].id, "24CS007") == 0 && S("24CS007") == s && R.s[s].active);
 
     int first_year[] = { C("CS101"), C("CS102"), C("MA101"), C("MA102"), C("PH101"), C("EN101") };
-    CHECK(registry_add_student(&R, NULL, "Omar Siddiqui", 2, first_year, 6, &s) == R_OK);
+    CHECK(registry_add_student(&R, NULL, "Omar Siddiqui", 2, -1, first_year, 6, &s) == R_OK);
     CHECK(strcmp(R.s[s].id, "23CS017") == 0 && R.s[s].done[C("MA102")]);
-    CHECK(registry_add_student(&R, "EX-01", "Exchange Student", 3, NULL, 0, &s) == R_OK);
+    CHECK(registry_add_student(&R, "EX-01", "Exchange Student", 3, -1, NULL, 0, &s) == R_OK);
 
-    CHECK(registry_add_student(&R, NULL, "", 1, NULL, 0, &s) == R_INVALID);
-    CHECK(registry_add_student(&R, NULL, "   ", 1, NULL, 0, &s) == R_INVALID);
-    CHECK(registry_add_student(&R, NULL, "Name", 5, NULL, 0, &s) == R_INVALID);
-    CHECK(registry_add_student(&R, "bad id", "Name", 1, NULL, 0, &s) == R_INVALID);
-    CHECK(registry_add_student(&R, "24CS001", "Name", 1, NULL, 0, &s) == R_DUPLICATE);
+    CHECK(registry_add_student(&R, NULL, "", 1, -1, NULL, 0, &s) == R_INVALID);
+    CHECK(registry_add_student(&R, NULL, "   ", 1, -1, NULL, 0, &s) == R_INVALID);
+    CHECK(registry_add_student(&R, NULL, "Name", 5, -1, NULL, 0, &s) == R_INVALID);
+    CHECK(registry_add_student(&R, "bad id", "Name", 1, -1, NULL, 0, &s) == R_INVALID);
+    CHECK(registry_add_student(&R, "24CS001", "Name", 1, -1, NULL, 0, &s) == R_DUPLICATE);
     int skipped[] = { C("CS101"), C("CS201") };
-    CHECK(registry_add_student(&R, NULL, "Name", 2, skipped, 2, &s) == R_PREREQ);
+    CHECK(registry_add_student(&R, NULL, "Name", 2, -1, skipped, 2, &s) == R_PREREQ);
     CHECK(strstr(R.detail, "MA102") != NULL);
     int bogus[] = { 999 };
-    CHECK(registry_add_student(&R, NULL, "Name", 2, bogus, 1, &s) == R_NO_COURSE);
+    CHECK(registry_add_student(&R, NULL, "Name", 2, -1, bogus, 1, &s) == R_NO_COURSE);
 
     /* removing a student hands their seats to the waitlists */
     int gone = S("22CS021");
@@ -54,7 +54,7 @@ static void test_students(void)
     CHECK(registry_register(&R, gone, C("CS101"), &rr) == R_NO_STUDENT);
     CHECK(registry_remove_student(&R, gone, &promoted) == R_NO_STUDENT);
     /* the id is free again */
-    CHECK(registry_add_student(&R, "22CS021", "Aditya Bose", 3, NULL, 0, &s) == R_OK && s != gone);
+    CHECK(registry_add_student(&R, "22CS021", "Aditya Bose", 3, -1, NULL, 0, &s) == R_OK && s != gone);
 }
 
 static void test_record(void)
@@ -81,7 +81,7 @@ static void test_record(void)
 static void test_new_course(void)
 {
     load();
-    course_spec cloud = { "CS408", "Cloud Computing", 3, 5, DAY_MON | DAY_WED, 14, 1 };
+    course_spec cloud = { "CS408", "Cloud Computing", 3, 5, DAY_MON | DAY_WED, 14, 1, 0 };
     int c;
     CHECK(registry_add_course(&R, &cloud, &c) == R_OK && c == 26 && R.nc == 27);
     CHECK(C("CS408") == c && tree_find(R.catalog, "CS408") == c && R.g.n == 27);
@@ -105,7 +105,7 @@ static void test_new_course(void)
     bad.title = "";
     CHECK(registry_add_course(&R, &bad, &c) == R_INVALID);
     bad.title = "X";
-    bad.credits = 0;
+    bad.credits = 13;
     CHECK(registry_add_course(&R, &bad, &c) == R_INVALID);
     bad.credits = 3;
     bad.days = 0;
@@ -209,7 +209,7 @@ static void test_auto_plan(void)
     for (int c = 0; c < R.nc; c++)
         all[c] = c;
     int g;
-    CHECK(registry_add_student(&R, NULL, "Graduate", 4, all, R.nc, &g) == R_OK);
+    CHECK(registry_add_student(&R, NULL, "Graduate", 4, -1, all, R.nc, &g) == R_OK);
     CHECK(plan_auto(&R, g, 18, &terms) == R_OK && terms == 0);
 }
 

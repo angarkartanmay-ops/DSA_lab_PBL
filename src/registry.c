@@ -11,6 +11,7 @@ int registry_init(registry *r)
 {
     memset(r, 0, sizeof *r);
     list_init(&r->log);
+    r->parity = 1;
     if (hash_init(&r->course_index, 64) != 0 || hash_init(&r->student_index, 64) != 0 ||
         stack_init(&r->undo, 16) != 0 || !(r->search = trie_new()))
         return -1;
@@ -31,6 +32,8 @@ void registry_free(registry *r)
     }
     free(r->c);
     free(r->s);
+    free(r->p);
+    free(r->rows);
     free(r->edits);
     hash_free(&r->course_index);
     hash_free(&r->student_index);
@@ -155,11 +158,77 @@ int registry_waitlist(const registry *r, int c, int *out, int max)
     return (int)n;
 }
 
+int registry_program(const registry *r, const char *code)
+{
+    for (int i = 0; code && i < r->np; i++)
+        if (strcmp(r->p[i].code, code) == 0)
+            return i;
+    return -1;
+}
+
+int registry_row(const registry *r, int p, int c)
+{
+    for (int i = 0; p >= 0 && i < r->nrows; i++)
+        if (r->rows[i].program == p)
+            for (int k = 0; k < r->rows[i].noptions; k++)
+                if (r->rows[i].option[k] == c)
+                    return i;
+    return -1;
+}
+
+int registry_in_program(const registry *r, int s, int c)
+{
+    return !r->c[c].in_scheme || registry_row(r, r->s[s].program, c) >= 0;
+}
+
+int registry_semester(const registry *r, int s)
+{
+    return (r->s[s].year - 1) * 2 + r->parity;
+}
+
+int registry_runs_in(const registry *r, int c, int sem)
+{
+    int own = r->c[c].semester;
+    return !own || (own <= sem && (sem - own) % 2 == 0);
+}
+
+static int holds(const registry *r, int s, int c, int with_plan)
+{
+    return r->s[s].done[c] || (with_plan && r->s[s].plan[c]) || registry_is_enrolled(r, s, c) ||
+           find_wait(r, s, c) != NULL;
+}
+
+int registry_alternative(const registry *r, int s, int c, int with_plan)
+{
+    int row = registry_row(r, r->s[s].program, c);
+    if (row < 0)
+        return -1;
+    for (int k = 0; k < r->rows[row].noptions; k++) {
+        int o = r->rows[row].option[k];
+        if (o != c && holds(r, s, o, with_plan))
+            return o;
+    }
+    /* e.g. CS113ATA and CS123ATA: one subject, offered in two semesters */
+    for (int o = 0; o < r->nc; o++)
+        if (o != c && r->c[o].in_scheme && strcmp(r->c[o].title, r->c[c].title) == 0 && holds(r, s, o, with_plan))
+            return o;
+    return -1;
+}
+
+int registry_program_credits(const registry *r, int p, int semester)
+{
+    int total = 0;
+    for (int i = 0; i < r->nrows; i++)
+        if (r->rows[i].program == p && (!semester || r->rows[i].semester == semester))
+            total += r->rows[i].credits;
+    return total;
+}
+
 /* The rules, in the order a student would want to hear about them. */
 int registry_check(const registry *r, int s, int c, reg_result *out)
 {
     memset(out, 0, sizeof *out);
-    out->clash = -1;
+    out->clash = out->other = -1;
     if (s < 0 || s >= r->ns || !r->s[s].active)
         return out->code = R_NO_STUDENT;
     if (c < 0 || c >= r->nc)
@@ -172,6 +241,12 @@ int registry_check(const registry *r, int s, int c, reg_result *out)
         return out->code = R_ENROLLED;
     if (find_wait(r, s, c))
         return out->code = R_WAITING;
+    if (!registry_in_program(r, s, c))
+        return out->code = R_PROGRAM;
+    if ((out->other = registry_alternative(r, s, c, 0)) >= 0)
+        return out->code = R_CHOICE;
+    if (!registry_runs_in(r, c, registry_semester(r, s)))
+        return out->code = R_SEMESTER;
     const int_vec *pre = &r->g.pre[c];
     for (int i = 0; i < pre->n; i++)
         if (!st->done[pre->v[i]] && out->nmissing < MISSING_MAX)
@@ -190,12 +265,28 @@ int registry_check(const registry *r, int s, int c, reg_result *out)
     return out->code = R_OK;
 }
 
+/* Asked for this term: no longer a plan for later, and neither are the
+ * courses it rules out. */
+static void unplan(registry *r, int s, int c)
+{
+    unsigned char *plan = r->s[s].plan;
+    int row = registry_row(r, r->s[s].program, c);
+    plan[c] = 0;
+    if (row < 0)
+        return;
+    for (int k = 0; k < r->rows[row].noptions; k++)
+        plan[r->rows[row].option[k]] = 0;
+    for (int o = 0; o < r->nc; o++)
+        if (plan[o] && r->c[o].in_scheme && strcmp(r->c[o].title, r->c[c].title) == 0)
+            plan[o] = 0;
+}
+
 static int enroll(registry *r, int s, int c)
 {
     if (list_append(&r->s[s].courses, (void *)(intptr_t)(c + 1)) != 0)
         return R_NOMEM;
     r->s[s].credits += r->c[c].credits;
-    r->s[s].plan[c] = 0;
+    unplan(r, s, c);
     r->c[c].enrolled++;
     return R_OK;
 }
@@ -221,7 +312,7 @@ int registry_register(registry *r, int s, int c, reg_result *out)
         free(w);
         return out->code = R_NOMEM;
     }
-    st->plan[c] = 0;   /* asked for this term: no longer a plan for later */
+    unplan(r, s, c);
     out->waitlisted = 1;
     out->position = registry_wait_position(r, s, c);
     registry_log(r, "waitlisted", "%s (%s, year %d) waitlisted for %s at position %d", st->name, st->id,
@@ -437,6 +528,9 @@ const char *registry_strerror(int code)
     case R_TERM: return "term must be 1 to 8";
     case R_PLAN: return "that change would break the semester plan";
     case R_NOT_PLANNED: return "course is not in the plan";
+    case R_PROGRAM: return "not part of this student's program";
+    case R_CHOICE: return "already has another course for this choice";
+    case R_SEMESTER: return "does not run in this student's current semester";
     default: return "out of memory";
     }
 }
@@ -527,22 +621,92 @@ static int add_course(registry *r, char **f)
         return -1;
     snprintf(co.code, sizeof co.code, "%s", f[1]);
     snprintf(co.title, sizeof co.title, "%s", f[2]);
-    if (parse_int(f[3], 1, 8, &co.credits) || parse_int(f[4], 1, CAPACITY_MAX, &co.capacity) ||
+    if (parse_int(f[3], 0, COURSE_CREDITS_MAX, &co.credits) || parse_int(f[4], 1, CAPACITY_MAX, &co.capacity) ||
         (co.days = registry_parse_days(f[5])) < 0 || parse_int(f[6], 7, 20, &co.start) ||
         parse_int(f[7], 1, 4, &co.len) || co.start + co.len > 21)
         return -1;
     return append_course(r, &co);
 }
 
+/* X: semester and L-T-P credits of a course already loaded */
+static int add_details(registry *r, char **f)
+{
+    int c = registry_course(r, f[1]);
+    if (c < 0 || parse_int(f[2], 1, MAX_SEMESTER, &r->c[c].semester))
+        return -1;
+    for (int i = 0; i < 3; i++)
+        if (parse_int(f[3 + i], 0, COURSE_CREDITS_MAX, &r->c[c].ltp[i]))
+            return -1;
+    return 0;
+}
+
+static int fits(const char *s, size_t size)
+{
+    return *s && strlen(s) < size;
+}
+
+/* G: program code, name, stream, scheme, cycle in semesters 1 and 2 */
+static int add_program(registry *r, char **f)
+{
+    program g;
+    memset(&g, 0, sizeof g);
+    if (!fits(f[1], sizeof g.code) || !fits(f[2], sizeof g.name) || strlen(f[3]) >= sizeof g.stream ||
+        !fits(f[4], sizeof g.scheme) || strlen(f[5]) >= sizeof g.cycle[0] || strlen(f[6]) >= sizeof g.cycle[1] ||
+        strlen(f[1]) < 2 || registry_program(r, f[1]) >= 0)
+        return -1;
+    snprintf(g.code, sizeof g.code, "%s", f[1]);
+    snprintf(g.name, sizeof g.name, "%s", f[2]);
+    snprintf(g.stream, sizeof g.stream, "%s", f[3]);
+    snprintf(g.scheme, sizeof g.scheme, "%s", f[4]);
+    snprintf(g.cycle[0], sizeof g.cycle[0], "%s", f[5]);
+    snprintf(g.cycle[1], sizeof g.cycle[1], "%s", f[6]);
+    program *p = realloc(r->p, (size_t)(r->np + 1) * sizeof *p);
+    if (!p)
+        return -1;
+    r->p = p;
+    r->p[r->np++] = g;
+    return 0;
+}
+
+/* R: program, semester, row number, title, options. Every option must run in
+ * that semester and carry the same credits. */
+static int add_row(registry *r, char **f)
+{
+    scheme_row w;
+    memset(&w, 0, sizeof w);
+    if ((w.program = registry_program(r, f[1])) < 0 || parse_int(f[2], 1, MAX_SEMESTER, &w.semester) ||
+        parse_int(f[3], 1, 99, &w.no) || !fits(f[4], sizeof w.title))
+        return -1;
+    snprintf(w.title, sizeof w.title, "%s", f[4]);
+    for (char *tok = strtok(f[5], ","); tok; tok = strtok(NULL, ",")) {
+        int c = registry_course(r, tok);
+        if (c < 0 || w.noptions == ROW_OPTIONS_MAX || r->c[c].semester != w.semester ||
+            registry_row(r, w.program, c) >= 0 || (w.noptions && r->c[c].credits != w.credits))
+            return -1;
+        w.credits = r->c[c].credits;
+        w.option[w.noptions++] = c;
+        r->c[c].in_scheme = 1;
+    }
+    if (!w.noptions)
+        return -1;
+    scheme_row *p = realloc(r->rows, (size_t)(r->nrows + 1) * sizeof *p);
+    if (!p)
+        return -1;
+    r->rows = p;
+    r->rows[r->nrows++] = w;
+    return 0;
+}
+
 /* Takes ownership of done; allocates the plan flags. */
 static int append_student(registry *r, const char *id, const char *name, int year,
-                          unsigned char *done, int *out)
+                          int prog, unsigned char *done, int *out)
 {
     student st;
     memset(&st, 0, sizeof st);
     snprintf(st.id, sizeof st.id, "%s", id);
     snprintf(st.name, sizeof st.name, "%s", name);
     st.year = year;
+    st.program = prog;
     st.active = 1;
     st.done = done;
     list_init(&st.courses);
@@ -573,9 +737,11 @@ static int append_student(registry *r, const char *id, const char *name, int yea
     return 0;
 }
 
-static int add_student(registry *r, char **f)
+static int add_student(registry *r, char **f, int n)
 {
-    int year;
+    int year, prog = n == 6 ? registry_program(r, f[5]) : -1;
+    if (prog < 0 && (r->np || n == 6))
+        return -1;
     if (strlen(f[1]) == 0 || strlen(f[1]) >= sizeof r->s[0].id || registry_student(r, f[1]) >= 0 ||
         parse_int(f[3], 1, 4, &year))
         return -1;
@@ -584,13 +750,13 @@ static int add_student(registry *r, char **f)
         return -1;
     for (char *tok = strtok(f[4], ","); tok; tok = strtok(NULL, ",")) {
         int c = registry_course(r, tok);
-        if (c < 0) {
+        if (c < 0 || (r->c[c].in_scheme && registry_row(r, prog, c) < 0)) {
             free(done);
             return -1;
         }
         done[c] = 1;
     }
-    return append_student(r, f[1], f[2], year, done, NULL);
+    return append_student(r, f[1], f[2], year, prog, done, NULL);
 }
 
 /* Two passes: courses first (the graph needs their count), then the rest. */
@@ -629,8 +795,20 @@ int registry_load(registry *r, const char *path, char *err, size_t errlen)
                 int code = registry_add_prereq(r, registry_course(r, f[1]), registry_course(r, f[2]));
                 if (code != R_OK)
                     why = registry_strerror(code);
-            } else if (n == 5 && strcmp(f[0], "S") == 0) {
-                if (add_student(r, f) != 0)
+            } else if (n == 2 && strcmp(f[0], "T") == 0) {
+                if (parse_int(f[1], 1, 2, &r->parity) != 0)
+                    why = "bad term record";
+            } else if (n == 6 && strcmp(f[0], "X") == 0) {
+                if (add_details(r, f) != 0)
+                    why = "bad course details";
+            } else if (n == 7 && strcmp(f[0], "G") == 0) {
+                if (add_program(r, f) != 0)
+                    why = "bad program record";
+            } else if (n == 6 && strcmp(f[0], "R") == 0) {
+                if (add_row(r, f) != 0)
+                    why = "bad scheme row";
+            } else if ((n == 5 || n == 6) && strcmp(f[0], "S") == 0) {
+                if (add_student(r, f, n) != 0)
                     why = "bad student record";
             } else if (n == 3 && strcmp(f[0], "E") == 0) {
                 reg_result res;
@@ -701,18 +879,23 @@ static int valid_token(const char *s, size_t max)
     return 1;
 }
 
-/* Ids follow the catalog's pattern: admission year, department, serial,
- * e.g. 24CS007 for the next first-year student. Returns -1 when all 1000
+/* Ids follow the catalog's pattern: college, admission year, branch, serial,
+ * e.g. 1RV26CS007 for the next first-year CS student; without programs just
+ * 24CS007. Returns -1 when all 1000
  * serials of that year are taken, so the caller can ask for an explicit id. */
-static int next_student_id(const registry *r, int year, char *out, size_t n)
+static int next_student_id(const registry *r, int year, int prog, char *out, size_t n)
 {
-    char prefix[8];
-    snprintf(prefix, sizeof prefix, "%02dCS", 25 - year);
+    char prefix[12];
+    if (prog >= 0)
+        snprintf(prefix, sizeof prefix, "1RV%02d%.2s", (27 - year) % 100, r->p[prog].code);
+    else
+        snprintf(prefix, sizeof prefix, "%02dCS", (25 - year) % 100);
+    size_t plen = strlen(prefix);
     long serial = 0;
     for (int i = 0; i < r->ns; i++)
-        if (strncmp(r->s[i].id, prefix, 4) == 0) {
+        if (strncmp(r->s[i].id, prefix, plen) == 0) {
             char *end;
-            long v = strtol(r->s[i].id + 4, &end, 10);
+            long v = strtol(r->s[i].id + plen, &end, 10);
             if (*end == '\0' && v > serial && v < 1000)
                 serial = v;
         }
@@ -724,13 +907,17 @@ static int next_student_id(const registry *r, int year, char *out, size_t n)
     return -1;
 }
 
-int registry_add_student(registry *r, const char *id, const char *name, int year,
+int registry_add_student(registry *r, const char *id, const char *name, int year, int prog,
                          const int *passed, int npassed, int *out)
 {
     char auto_id[16];
     r->detail[0] = '\0';
     if (!name || !valid_text(name, NAME_MAX_CHARS)) {
         snprintf(r->detail, sizeof r->detail, "name must be 1 to 47 characters");
+        return R_INVALID;
+    }
+    if (r->np ? prog < 0 || prog >= r->np : prog != -1) {
+        snprintf(r->detail, sizeof r->detail, "choose one of the listed programs");
         return R_INVALID;
     }
     if (year < 1 || year > 4) {
@@ -747,7 +934,7 @@ int registry_add_student(registry *r, const char *id, const char *name, int year
             return R_DUPLICATE;
         }
     } else {
-        if (next_student_id(r, year, auto_id, sizeof auto_id) != 0) {
+        if (next_student_id(r, year, prog, auto_id, sizeof auto_id) != 0) {
             snprintf(r->detail, sizeof r->detail, "no free student id left for year %d; give one", year);
             return R_DUPLICATE;
         }
@@ -767,6 +954,23 @@ int registry_add_student(registry *r, const char *id, const char *name, int year
     for (int c = 0; c < r->nc; c++) {
         if (!done[c])
             continue;
+        int row = registry_row(r, prog, c), twice = -1;
+        if (row < 0 && r->c[c].in_scheme) {
+            snprintf(r->detail, sizeof r->detail, "%s is not part of the %s program", r->c[c].code,
+                     prog >= 0 ? r->p[prog].code : "chosen");
+            free(done);
+            return R_PROGRAM;
+        }
+        for (int d = c + 1; row >= 0 && d < r->nc && twice < 0; d++)
+            if (done[d] && r->c[d].in_scheme &&
+                (registry_row(r, prog, d) == row || strcmp(r->c[d].title, r->c[c].title) == 0))
+                twice = d;
+        if (twice >= 0) {
+            snprintf(r->detail, sizeof r->detail, "only one of %s and %s can count for this program",
+                     r->c[c].code, r->c[twice].code);
+            free(done);
+            return R_CHOICE;
+        }
         for (int i = 0; i < r->g.pre[c].n; i++) {
             int p = r->g.pre[c].v[i];
             if (!done[p]) {
@@ -778,7 +982,7 @@ int registry_add_student(registry *r, const char *id, const char *name, int year
         }
     }
     int idx;
-    if (append_student(r, id, name, year, done, &idx) != 0)
+    if (append_student(r, id, name, year, prog, done, &idx) != 0)
         return R_NOMEM;
     registry_log(r, "student", "%s (%s, year %d) added with %d passed courses", r->s[idx].name,
                  r->s[idx].id, year, npassed);
@@ -849,6 +1053,14 @@ int registry_set_passed(registry *r, int s, int c, int passed)
         snprintf(r->detail, sizeof r->detail, "leave the %s waitlist first", code);
         return R_WAITING;
     }
+    if (!registry_in_program(r, s, c))
+        return R_PROGRAM;
+    int other = registry_alternative(r, s, c, 0);
+    if (other >= 0) {
+        snprintf(r->detail, sizeof r->detail, "already has %s, which fills the same place as %s",
+                 r->c[other].code, code);
+        return R_CHOICE;
+    }
     size_t used = 0;
     const int_vec *pre = &r->g.pre[c];
     for (int i = 0; i < pre->n && used < sizeof r->detail; i++) {
@@ -860,7 +1072,7 @@ int registry_set_passed(registry *r, int s, int c, int passed)
     if (used)
         return R_PREREQ;
     st->done[c] = 1;
-    st->plan[c] = 0;
+    unplan(r, s, c);
     registry_log(r, "record", "%s: %s marked passed", st->name, code);
     return R_OK;
 }
@@ -869,16 +1081,21 @@ int registry_add_course(registry *r, const course_spec *sp, int *out)
 {
     r->detail[0] = '\0';
     const char *code = sp->code ? sp->code : "";
-    int code_ok = strlen(code) == 5 && isupper((unsigned char)code[0]) && isupper((unsigned char)code[1]) &&
+    size_t len = strlen(code);
+    int code_ok = len >= 5 && len <= 8 && isupper((unsigned char)code[0]) && isupper((unsigned char)code[1]) &&
                   code[2] >= '1' && code[2] <= '4' && isdigit((unsigned char)code[3]) &&
                   isdigit((unsigned char)code[4]);
+    for (size_t i = 5; code_ok && i < len; i++)
+        code_ok = isupper((unsigned char)code[i]) != 0;
     const char *why = NULL;
     if (!code_ok)
-        why = "code must be two capital letters and three digits, the first 1 to 4 (e.g. CS305)";
+        why = "code must be two capital letters, three digits (the first 1 to 4) and up to three more capitals (e.g. CS233AI)";
     else if (!sp->title || !valid_text(sp->title, TITLE_MAX_CHARS))
-        why = "title must be 1 to 63 characters";
-    else if (sp->credits < 1 || sp->credits > 8)
-        why = "credits must be 1 to 8";
+        why = "title must be 1 to 95 characters";
+    else if (sp->credits < 0 || sp->credits > COURSE_CREDITS_MAX)
+        why = "credits must be 0 to 12";
+    else if (sp->semester < 0 || sp->semester > MAX_SEMESTER)
+        why = "semester must be 1 to 8, or 0 for any";
     else if (sp->capacity < 1 || sp->capacity > CAPACITY_MAX)
         why = "seats must be 1 to 300";
     else if (sp->days < 1 || sp->days > 31)
@@ -902,6 +1119,8 @@ int registry_add_course(registry *r, const course_spec *sp, int *out)
     co.days = sp->days;
     co.start = sp->start;
     co.len = sp->len;
+    co.semester = sp->semester;
+    co.ltp[0] = sp->credits;
     if (append_course(r, &co) != 0)
         return R_NOMEM;
     registry_log(r, "course", "%s %s added: %d credits, %d seats", co.code, co.title, co.credits, co.capacity);

@@ -1,5 +1,8 @@
 #!/bin/bash
 # Exercises the HTTP API against a running server: ./tests/api_test.sh [base-url]
+# The server must use the test catalog:
+#   ./build/courseflow --data tests/data/department.txt
+# tests/api_programs_test.sh covers programs with tests/data/programs.txt.
 # Resets the term first. JSON bodies stay in single quotes (macOS bash 3.2
 # mishandles escaped quotes inside "$( )").
 BASE=${1:-http://127.0.0.1:8110}

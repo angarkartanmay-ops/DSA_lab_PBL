@@ -7,7 +7,7 @@ LIB_SRC  = src/hash.c src/heap.c src/list.c src/queue.c src/stack.c src/tree.c s
            src/graph.c src/registry.c src/plan.c src/bench.c src/json.c src/http.c src/export.c
 HDRS     = $(wildcard src/*.h)
 TEST_SRC = tests/test_main.c tests/test_ds.c tests/test_tree.c tests/test_graph.c \
-           tests/test_registry.c tests/test_plan.c tests/test_json.c tests/test_http.c tests/test_export.c
+           tests/test_registry.c tests/test_plan.c tests/test_scheme.c tests/test_json.c tests/test_http.c tests/test_export.c
 
 PORT ?= 8110
 

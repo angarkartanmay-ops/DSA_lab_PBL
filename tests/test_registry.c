@@ -20,7 +20,7 @@ static void load(void)
     char err[256] = "";
     registry_free(&R);
     registry_init(&R);
-    int rc = registry_load(&R, "data/catalog.txt", err, sizeof err);
+    int rc = registry_load(&R, "tests/data/department.txt", err, sizeof err);
     if (rc != 0)
         fprintf(stderr, "  %s\n", err);
     CHECK(rc == 0);
@@ -194,7 +194,7 @@ static void test_long_waitlist(void)
         char id[16];
         int s;
         snprintf(id, sizeof id, "W%03d", i);
-        CHECK(registry_add_student(&R, id, "Waiting Student", 1, NULL, 0, &s) == R_OK);
+        CHECK(registry_add_student(&R, id, "Waiting Student", 1, -1, NULL, 0, &s) == R_OK);
         CHECK(registry_register(&R, s, C("CS101"), &r) == R_OK);
     }
     int order[100];
@@ -211,15 +211,15 @@ static void test_names(void)
                         "\xe0\xa4\xb6\xe0\xa5\x8d\xe0\xa4\xb0\xe0\xa5\x80\xe0\xa4\xb5\xe0\xa4\xbe"
                         "\xe0\xa4\xb8\xe0\xa5\x8d\xe0\xa4\xa4\xe0\xa4\xb5 "
                         "\xe0\xa4\x95\xe0\xa5\x81\xe0\xa4\xb2\xe0\xa4\x95\xe0\xa4\xb0\xe0\xa5\x8d\xe0\xa4\xa3\xe0\xa5\x80";
-    CHECK(registry_add_student(&R, NULL, hindi, 1, NULL, 0, &s) == R_OK);
+    CHECK(registry_add_student(&R, NULL, hindi, 1, -1, NULL, 0, &s) == R_OK);
     CHECK(strcmp(R.s[s].name, hindi) == 0);
-    CHECK(registry_add_student(&R, NULL, "bad\xff\xfe", 1, NULL, 0, &s) == R_INVALID);
-    CHECK(registry_add_student(&R, NULL, "cut \xe0\xa4", 1, NULL, 0, &s) == R_INVALID);
+    CHECK(registry_add_student(&R, NULL, "bad\xff\xfe", 1, -1, NULL, 0, &s) == R_INVALID);
+    CHECK(registry_add_student(&R, NULL, "cut \xe0\xa4", 1, -1, NULL, 0, &s) == R_INVALID);
     char forty_eight[64] = "";
     memset(forty_eight, 'x', 48);
-    CHECK(registry_add_student(&R, NULL, forty_eight, 1, NULL, 0, &s) == R_INVALID);
+    CHECK(registry_add_student(&R, NULL, forty_eight, 1, -1, NULL, 0, &s) == R_INVALID);
     forty_eight[47] = '\0';
-    CHECK(registry_add_student(&R, NULL, forty_eight, 1, NULL, 0, &s) == R_OK);
+    CHECK(registry_add_student(&R, NULL, forty_eight, 1, -1, NULL, 0, &s) == R_OK);
 }
 
 /* automatic ids: a huge custom serial is ignored, and a full year is refused
@@ -228,10 +228,10 @@ static void test_auto_ids(void)
 {
     int s, rc = R_OK, n = 0;
     load();
-    CHECK(registry_add_student(&R, "21CS2147483647", "Big Serial", 4, NULL, 0, &s) == R_OK);
-    CHECK(registry_add_student(&R, NULL, "Next One", 4, NULL, 0, &s) == R_OK);
+    CHECK(registry_add_student(&R, "21CS2147483647", "Big Serial", 4, -1, NULL, 0, &s) == R_OK);
+    CHECK(registry_add_student(&R, NULL, "Next One", 4, -1, NULL, 0, &s) == R_OK);
     CHECK(strlen(R.s[s].id) == 7);
-    while (n++ < 1100 && (rc = registry_add_student(&R, NULL, "Filler", 4, NULL, 0, &s)) == R_OK)
+    while (n++ < 1100 && (rc = registry_add_student(&R, NULL, "Filler", 4, -1, NULL, 0, &s)) == R_OK)
         ;
     CHECK(rc == R_DUPLICATE);
     CHECK(n <= 1001);
@@ -263,10 +263,10 @@ static void test_reload(void)
     char err[256] = "";
     load();
     int s;
-    CHECK(registry_add_student(&R, "KEEP1", "Kept Student", 1, NULL, 0, &s) == R_OK);
+    CHECK(registry_add_student(&R, "KEEP1", "Kept Student", 1, -1, NULL, 0, &s) == R_OK);
     CHECK(registry_reload(&R, "tests/data/bad_course.txt", err, sizeof err) == -1 && err[0]);
     CHECK(R.nc == 26 && registry_student(&R, "KEEP1") >= 0);
-    CHECK(registry_reload(&R, "data/catalog.txt", err, sizeof err) == 0);
+    CHECK(registry_reload(&R, "tests/data/department.txt", err, sizeof err) == 0);
     CHECK(R.nc == 26 && registry_student(&R, "KEEP1") < 0 && R.log.len == 0);
 }
 

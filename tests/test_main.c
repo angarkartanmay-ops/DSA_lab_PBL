@@ -17,6 +17,7 @@ int main(void)
     run("graph", test_graph);
     run("registry", test_registry);
     run("plan", test_plan);
+    run("scheme", test_scheme);
     run("json", test_json);
     run("http", test_http);
     run("export", test_export);

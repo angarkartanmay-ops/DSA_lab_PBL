@@ -30,18 +30,18 @@ void test_export(void)
     registry r;
     char err[256] = "";
     registry_init(&r);
-    CHECK(registry_load(&r, "data/catalog.txt", err, sizeof err) == 0);
+    CHECK(registry_load(&r, "tests/data/department.txt", err, sizeof err) == 0);
     sbuf b;
     sb_init(&b);
 
     export_students_csv(&b, &r);
     CHECK(strncmp(b.buf, "\xEF\xBB\xBF" "id,name,year,", 16) == 0);
-    CHECK(strstr(b.buf, "\r\n22CS025,Siddharth Rao,3,0,") != NULL);
+    CHECK(strstr(b.buf, "\r\n22CS025,Siddharth Rao,3,,5,0,") != NULL);
     CHECK(strstr(b.buf, "CS301 (position 1)") != NULL);
 
     b.len = 0;
     export_courses_csv(&b, &r);
-    CHECK(strstr(b.buf, "\r\nCS301,Design and Analysis of Algorithms,4,4,4,1,Mon Wed Fri,11:00,12:00,CS201 MA102\r\n") != NULL);
+    CHECK(strstr(b.buf, "\r\nCS301,Design and Analysis of Algorithms,0,4,0,0,0,4,4,1,Mon Wed Fri,11:00,12:00,CS201 MA102\r\n") != NULL);
 
     b.len = 0;
     export_registrations_csv(&b, &r);

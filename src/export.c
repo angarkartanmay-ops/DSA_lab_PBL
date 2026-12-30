@@ -59,7 +59,7 @@ static int enrolled_course(const list_node *n)
 
 void export_students_csv(sbuf *b, const registry *r)
 {
-    header(b, "id,name,year,credits_this_term,credits_passed,enrolled,waitlisted,passed,planned");
+    header(b, "id,name,year,program,semester,credits_this_term,credits_passed,enrolled,waitlisted,passed,planned");
     sbuf t;
     sb_init(&t);
     for (int s = 0; s < r->ns; s++) {
@@ -72,6 +72,8 @@ void export_students_csv(sbuf *b, const registry *r)
         csv_field(b, st->id);
         cell(b, st->name);
         number(b, st->year);
+        cell(b, st->program >= 0 ? r->p[st->program].code : "");
+        number(b, registry_semester(r, s));
         number(b, st->credits);
         number(b, passed);
 
@@ -116,7 +118,7 @@ void export_students_csv(sbuf *b, const registry *r)
 
 void export_courses_csv(sbuf *b, const registry *r)
 {
-    header(b, "code,title,credits,seats,enrolled,waitlisted,days,starts,ends,prerequisites");
+    header(b, "code,title,semester,credits,L,T,P,seats,enrolled,waitlisted,days,starts,ends,prerequisites");
     sbuf t;
     sb_init(&t);
     for (int c = 0; c < r->nc; c++) {
@@ -125,7 +127,10 @@ void export_courses_csv(sbuf *b, const registry *r)
         days_text(co->days, days, sizeof days);
         csv_field(b, co->code);
         cell(b, co->title);
+        number(b, co->semester);
         number(b, co->credits);
+        for (int i = 0; i < 3; i++)
+            number(b, co->ltp[i]);
         number(b, co->capacity);
         number(b, co->enrolled);
         number(b, (int)co->waitlist.len);
@@ -206,7 +211,7 @@ static void json_course(sbuf *b, const registry *r, int c)
     json_str(b, co->code);
     sb_puts(b, ",\"title\":");
     json_str(b, co->title);
-    sb_printf(b, ",\"credits\":%d,\"seats\":%d,\"days\":", co->credits, co->capacity);
+    sb_printf(b, ",\"semester\":%d,\"credits\":%d,\"seats\":%d,\"days\":", co->semester, co->credits, co->capacity);
     json_str(b, days);
     sb_printf(b, ",\"start\":%d,\"hours\":%d,\"prerequisites\":[", co->start, co->len);
     for (int i = 0; i < r->g.pre[c].n; i++) {
@@ -224,6 +229,8 @@ static void json_student(sbuf *b, const registry *r, int s)
     json_str(b, st->id);
     sb_puts(b, ",\"name\":");
     json_str(b, st->name);
+    sb_puts(b, ",\"program\":");
+    json_str(b, st->program >= 0 ? r->p[st->program].code : "");
     sb_printf(b, ",\"year\":%d,\"passed\":", st->year);
     code_array(b, r, s, has_passed);
     sb_puts(b, ",\"enrolled\":");

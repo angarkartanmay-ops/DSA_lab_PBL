@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#14213a">
 <title>CourseFlow · Course registration and semester planning</title>
-<meta name="description" content="Course registration and semester planning for a B.Tech Computer Science department, written in C11 on classic data structures.">
+<meta name="description" content="Student project: course registration and semester planning on the RVCE B.E. scheme, written in C11 on classic data structures.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
@@ -35,29 +35,30 @@
     <div class="lp-wrap lp-hero-grid">
       <div class="lp-hero-text">
         <p class="lp-kicker">Data Structures lab project</p>
-        <h1>Course registration and semester planning for a CS department</h1>
-        <p class="lp-lead">Register students, keep fair waitlists and plan every remaining semester on a board that refuses impossible moves. One C program serves all of it.</p>
+        <h1>Course registration and planning on the RVCE scheme</h1>
+        <p class="lp-lead">Browse the scheme and syllabus of 13 B.E. programs, follow how courses build on each other, register students and plan their semesters. One C program serves all of it.</p>
         <div class="lp-cta">
           <a class="btn btn-primary" href="app.html">Open CourseFlow</a>
           <a class="btn" href="#features">See what it does</a>
         </div>
+        <p class="lp-note">A student project, not an official RVCE site. Programs, courses and syllabus come from the college’s scheme books: semesters I and II of every program, III and IV of CS, CD, CI and CY (2025 scheme), and VII and VIII of CS (2022 scheme). Seats, timetable slots, students and prerequisites are sample data.</p>
       </div>
       <div class="on-board lp-board" aria-hidden="true">
         <div class="lp-board-cols">
           <div class="lp-col">
-            <p class="lp-col-head">This term <span>11 of 22</span></p>
-            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS101</span><span>4 credits</span></div><div class="slip-title">Programming Fundamentals</div></div>
-            <div class="slip d-MA"><div class="slip-top"><span class="tag">MA101</span><span>4 credits</span></div><div class="slip-title">Calculus I</div></div>
+            <p class="lp-col-head">This term <span>Semester III</span></p>
+            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS233AI</span><span>4 credits</span></div><div class="slip-title">Data Structures</div></div>
+            <div class="slip d-MA"><div class="slip-top"><span class="tag">MA231TC</span><span>4 credits</span></div><div class="slip-title">Linear Algebra and Probability Theory</div></div>
           </div>
           <div class="lp-col">
-            <p class="lp-col-head">Next term <span>17 of 22</span></p>
-            <div class="slip d-MA"><div class="slip-top"><span class="tag">MA102</span><span>3 credits</span></div><div class="slip-title">Discrete Mathematics</div></div>
-            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS203</span><span>3 credits</span></div><div class="slip-title">Computer Organization</div></div>
+            <p class="lp-col-head">Next term <span>Semester IV</span></p>
+            <div class="slip d-CD"><div class="slip-top"><span class="tag">CD343AI</span><span>4 credits</span></div><div class="slip-title">Design and Analysis of Algorithms</div></div>
+            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS246AT</span><span>4 credits</span></div><div class="slip-title">Communication Networks</div></div>
           </div>
           <div class="lp-col">
-            <p class="lp-col-head">Term 2 <span>13 of 22</span></p>
-            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS201</span><span>4 credits</span></div><div class="slip-title">Data Structures</div></div>
-            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS304</span><span>3 credits</span></div><div class="slip-title">Computer Networks</div></div>
+            <p class="lp-col-head">To choose <span>Semester IV</span></p>
+            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS248TAA</span><span>3 credits</span></div><div class="slip-title">Graph Theory</div><div class="slip-choice">Choose one: Professional Electives</div></div>
+            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS248TAD</span><span>3 credits</span></div><div class="slip-title">Natural Language Processing</div><div class="slip-choice">Choose one: Professional Electives</div></div>
           </div>
         </div>
       </div>
@@ -68,12 +69,12 @@
     <div class="lp-wrap">
       <h2 id="features-title">What it does</h2>
       <ul class="lp-features">
-        <li><h3>Registration with rules</h3><p>Checks prerequisites, timetable clashes and the 22-credit limit before a seat is taken, and says why when it refuses.</p></li>
+        <li><h3>Programs and syllabus</h3><p>Shows the scheme of each program semester by semester, and for each course its units, lab experiments, outcomes and reference books.</p></li>
+        <li><h3>Registration with rules</h3><p>Checks the program, the semester, choose-one rows, prerequisites, timetable clashes and the 22-credit limit, and says why when it refuses.</p></li>
         <li><h3>Seniority-first waitlists</h3><p>Full courses keep a waitlist ordered by year, then request time. A freed seat goes to the next student who can still take it.</p></li>
-        <li><h3>Semester planner</h3><p>Lays out the remaining courses across eight terms. Drag a course or use its menu, or let the planner build the whole plan.</p></li>
-        <li><h3>Curriculum editor</h3><p>Edit the prerequisite graph safely. An edit that would create a cycle is refused, and every change can be undone.</p></li>
-        <li><h3>Department overview</h3><p>One chart shows every seat in every course, who is waiting and what changed recently.</p></li>
-        <li><h3>Exports</h3><p>Download students, courses or registrations as CSV, everything as JSON, or print one student's plan.</p></li>
+        <li><h3>Semester planner</h3><p>Places the remaining courses in coming terms, odd and even semesters in turn. Drag a course, use its menu, or let the planner build the plan.</p></li>
+        <li><h3>Curriculum editor</h3><p>See which courses build on which, and edit the links. An edit that would create a cycle is refused, and every change can be undone.</p></li>
+        <li><h3>Overview and exports</h3><p>One chart shows every seat and who is waiting. Download the data as CSV or JSON, or print one student's plan.</p></li>
       </ul>
     </div>
   </section>
@@ -81,7 +82,7 @@
   <section class="lp-section pw" id="pathway" aria-labelledby="pathway-title">
     <div class="lp-wrap">
       <p class="lp-kicker">The pathway</p>
-      <h2 id="pathway-title">From a text file to a full registrar, in nine stages</h2>
+      <h2 id="pathway-title">From a text file to a working registrar, in nine stages</h2>
       <p class="lp-sub">Scroll to follow how CourseFlow fits together, one data structure at a time.</p>
       <ol class="pw-track">
         <li class="pw-line" aria-hidden="true"><span class="pw-fill"></span></li>
@@ -90,7 +91,7 @@
           <div class="pw-card">
             <p class="pw-step">Stage 1</p>
             <h3>Load the catalog</h3>
-            <p>Courses, prerequisites and students load from one text file. Codes go into an AVL tree, so the catalog always comes out sorted, and every word goes into a trie for search as you type.</p>
+            <p>Programs, scheme rows, courses, prerequisites and students load from one text file. Codes go into an AVL tree, so the catalog always comes out sorted, and every word goes into a trie for search as you type.</p>
             <ul class="pw-chips" aria-label="Technical details"><li>AVL tree</li><li>Trie</li><li>O(log n) lookup</li></ul>
           </div>
         </li>
@@ -107,8 +108,8 @@
           <span class="pw-node" aria-hidden="true">03</span>
           <div class="pw-card">
             <p class="pw-step">Stage 3</p>
-            <h3>Register with confidence</h3>
-            <p>Every request passes six checks in order: the student and course exist, not already passed or enrolled, prerequisites done, no timetable clash, at most 22 credits. A refusal always says why.</p>
+            <h3>Check every request</h3>
+            <p>A course must belong to the student's program, run this term and fill a scheme row that is still open. Then come prerequisites, timetable clashes and the 22-credit limit. A refusal says why.</p>
             <ul class="pw-chips" aria-label="Technical details"><li>Day bitmasks</li><li>Rule order</li><li>Clear reasons</li></ul>
           </div>
         </li>
@@ -135,7 +136,7 @@
           <div class="pw-card">
             <p class="pw-step">Stage 6</p>
             <h3>Plan every semester</h3>
-            <p>The planner fills up to eight future terms under a credit limit. A heap of ready courses picks the longest dependent chain first, and the board refuses any move that breaks a rule.</p>
+            <p>The planner fills up to eight future terms under a credit limit and puts odd-semester courses in odd terms and even ones in even terms. A heap of ready courses picks the longest dependent chain first, and the board refuses any move that breaks a rule.</p>
             <ul class="pw-chips" aria-label="Technical details"><li>Priority heap</li><li>Greedy planner</li><li>8 terms</li></ul>
           </div>
         </li>
@@ -152,7 +153,7 @@
           <span class="pw-node" aria-hidden="true">08</span>
           <div class="pw-card">
             <p class="pw-step">Stage 8</p>
-            <h3>Make it a pleasure to use</h3>
+            <h3>Keep it readable</h3>
             <p>One set of design tokens drives light and dark themes. Every text colour passes WCAG AA, the planner works from the keyboard, and nothing loads from the network.</p>
             <ul class="pw-chips" aria-label="Technical details"><li>Design tokens</li><li>WCAG AA</li><li>Keyboard first</li></ul>
           </div>
@@ -162,15 +163,15 @@
           <div class="pw-card">
             <p class="pw-step">Stage 9</p>
             <h3>Prove it works</h3>
-            <p>515 unit checks cover every structure and rule, AddressSanitizer and UBSan runs catch memory errors, and an API script exercises all 111 cases end to end.</p>
-            <ul class="pw-chips" aria-label="Technical details"><li>515 unit checks</li><li>111 API checks</li><li>ASan + UBSan</li></ul>
+            <p>Unit tests cover the structures and rules, AddressSanitizer and UBSan runs catch memory errors, and a script tests the API end to end.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Unit tests</li><li>API tests</li><li>ASan + UBSan</li></ul>
           </div>
         </li>
       </ol>
       <div class="lp-stats" aria-label="CourseFlow in numbers">
         <div><b>9</b><span>data structures</span></div>
-        <div><b>26</b><span>courses in the sample catalog</span></div>
-        <div><b>626</b><span>automated checks</span></div>
+        <div><b>131</b><span>course codes from the scheme books</span></div>
+        <div><b>13</b><span>B.E. programs</span></div>
         <div><b>0</b><span>outside libraries</span></div>
       </div>
     </div>
@@ -198,7 +199,7 @@
         </table>
       </div>
       <ul class="lp-notes">
-        <li><b>Curriculum view:</b> each column is one level of Kahn's topological sort, so everything a course needs sits to its left.</li>
+        <li><b>Curriculum view:</b> each column of linked courses is one level of Kahn's topological sort, so everything a course needs sits to its left.</li>
         <li><b>Catalog:</b> an in-order walk of the AVL tree returns codes already sorted; search uses trie prefixes.</li>
         <li><b>Benchmark:</b> sorted keys, the worst case for a plain search tree, show the AVL tree's height staying logarithmic. Prefix search runs 2,000 queries over n titles.</li>
       </ul>
@@ -221,6 +222,6 @@
   </section>
 </main>
 
-<footer class="lp-foot"><div class="lp-wrap">CourseFlow · a Data Structures lab project</div></footer>
+<footer class="lp-foot"><div class="lp-wrap">CourseFlow · a Data Structures lab project by students, not an official RVCE site</div></footer>
 </body>
 </html>

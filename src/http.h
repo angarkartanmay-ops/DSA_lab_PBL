@@ -12,7 +12,7 @@
 #define HTTP_MAX_FILE (2 * 1024 * 1024)
 #define HTTP_TIMEOUT_SEC 3      /* of silence */
 #define HTTP_DEADLINE_SEC 10    /* for a whole request, however it trickles in */
-#define HTTP_MAX_CLIENTS 16
+#define HTTP_MAX_CLIENTS 64
 #define HTTP_MAX_NAME 256
 
 typedef struct {
