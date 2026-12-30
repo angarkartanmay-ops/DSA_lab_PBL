@@ -7,14 +7,15 @@
 
 /* A student's semester plan maps each remaining course to a future term
  * (1 = next term). Courses passed or taken this term count as done for
- * prerequisites. Slots are assumed to repeat every term. */
+ * prerequisites. A course with a semester only fits terms that fall in that
+ * semester or a later one of the same parity. Slots repeat every year. */
 
-enum { PLAN_PREREQ, PLAN_CLASH, PLAN_CREDITS, PLAN_TAKEN };
+enum { PLAN_PREREQ, PLAN_CLASH, PLAN_CREDITS, PLAN_TAKEN, PLAN_SEMESTER, PLAN_CHOICE };
 
 typedef struct {
     int kind;
     int course;     /* -1 for PLAN_CREDITS */
-    int other;      /* the missing prerequisite or the clashing course */
+    int other;      /* the missing prerequisite, the clashing course or the other choice */
     int term;
     int credits;    /* PLAN_CREDITS: the term's total */
 } plan_issue;
@@ -27,8 +28,11 @@ void plan_issue_text(const registry *r, const plan_issue *is, char *buf, size_t 
 int plan_term_credits(const registry *r, int s, int term);
 int plan_last_term(const registry *r, int s);
 
+/* The student's semester in a term: 1 is the one after the current. */
+int plan_term_semester(const registry *r, int s, int term);
+
 /* Earliest term c could be added to: one after its latest planned
- * prerequisite. 0 when a prerequisite is neither passed, taken this term
+ * prerequisite, in a semester when it runs. 0 when a prerequisite is neither passed, taken this term
  * nor planned; those prerequisites are written to blocked. */
 int plan_min_term(const registry *r, int s, int c, int *blocked, int max, int *nblocked);
 
@@ -39,7 +43,8 @@ int plan_unplace(registry *r, int s, int c);
 int plan_clear(registry *r, int s);
 
 /* Rebuilds the plan for every remaining course, at most max_credits per
- * term. Each term takes courses in priority order from a heap: longest
+ * term. Where the scheme offers a choice, the first option from another
+ * department is taken. Each term takes courses in priority order from a heap: longest
  * chain of courses still depending on it first, then more credits. */
 int plan_auto(registry *r, int s, int max_credits, int *terms);
 

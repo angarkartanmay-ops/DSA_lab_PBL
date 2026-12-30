@@ -35,6 +35,11 @@ int plan_last_term(const registry *r, int s)
     return last;
 }
 
+int plan_term_semester(const registry *r, int s, int term)
+{
+    return registry_semester(r, s) + term;
+}
+
 static void push_issue(plan_issue *out, int max, int *n, plan_issue is)
 {
     if (*n < max)
@@ -58,6 +63,11 @@ int plan_issues(const registry *r, int s, plan_issue *out, int max)
             if (!satisfied(r, s, p, t))
                 push_issue(out, max, &n, (plan_issue){ PLAN_PREREQ, c, p, t, 0 });
         }
+        if (!registry_runs_in(r, c, plan_term_semester(r, s, t)))
+            push_issue(out, max, &n, (plan_issue){ PLAN_SEMESTER, c, -1, t, 0 });
+        int other = registry_alternative(r, s, c, 1);
+        if (other >= 0 && !(st->plan[other] && other < c))   /* report a planned pair once */
+            push_issue(out, max, &n, (plan_issue){ PLAN_CHOICE, c, other, t, 0 });
         for (int d = c + 1; d < r->nc; d++)
             if (st->plan[d] == t && slots_clash(&r->c[c], &r->c[d]))
                 push_issue(out, max, &n, (plan_issue){ PLAN_CLASH, c, d, t, 0 });
@@ -80,6 +90,14 @@ void plan_issue_text(const registry *r, const plan_issue *is, char *buf, size_t 
         break;
     case PLAN_CLASH:
         snprintf(buf, n, "%s and %s overlap in term %d", code, r->c[is->other].code, is->term);
+        break;
+    case PLAN_SEMESTER:
+        snprintf(buf, n, "%s belongs to semester %d and does not run in term %d", code,
+                 r->c[is->course].semester, is->term);
+        break;
+    case PLAN_CHOICE:
+        snprintf(buf, n, "%s fills the same place in the program as %s; only one of them counts", code,
+                 r->c[is->other].code);
         break;
     case PLAN_CREDITS:
         snprintf(buf, n, "term %d has %d credits, above the %d credit limit", is->term, is->credits, MAX_CREDITS);
@@ -143,7 +161,11 @@ int plan_min_term(const registry *r, int s, int c, int *blocked, int max, int *n
             blocked[(*nblocked)++] = p;
         }
     }
-    return *nblocked ? 0 : need;
+    if (*nblocked)
+        return 0;
+    while (need <= MAX_TERMS && !registry_runs_in(r, c, plan_term_semester(r, s, need)))
+        need++;
+    return need;
 }
 
 static int open_for_planning(registry *r, int s, int c)
@@ -158,7 +180,7 @@ static int open_for_planning(registry *r, int s, int c)
                  r->c[c].code);
         return R_WAITING;
     }
-    return R_OK;
+    return registry_in_program(r, s, c) ? R_OK : R_PROGRAM;
 }
 
 int plan_place(registry *r, int s, int c, int term)
@@ -257,6 +279,46 @@ static int clashes_in_term(const registry *r, int s, int c, int t)
     return 0;
 }
 
+/* Marks what the plan still has to place. Without programs that is every
+ * course left; with one, each unfilled row of its scheme, choosing an option
+ * where there are several. Returns how many courses are wanted. */
+static int choose_todo(const registry *r, int s, unsigned char *todo)
+{
+    const student *st = &r->s[s];
+    int wanted = 0;
+    if (st->program < 0) {
+        for (int c = 0; c < r->nc; c++) {
+            todo[c] = !st->done[c] && !registry_is_enrolled(r, s, c) && !registry_wait_position(r, s, c);
+            wanted += todo[c];
+        }
+        return wanted;
+    }
+    for (int i = 0; i < r->nrows; i++) {
+        const scheme_row *w = &r->rows[i];
+        if (w->program != st->program)
+            continue;
+        int pick = -1, filled = 0;
+        for (int pass = 0; pass < 2 && pick < 0 && !filled; pass++)
+            for (int k = 0; k < w->noptions && pick < 0 && !filled; k++) {
+                int c = w->option[k], again = 0;
+                filled = st->done[c] || registry_is_enrolled(r, s, c) || registry_wait_position(r, s, c);
+                if (filled || registry_alternative(r, s, c, 0) >= 0)
+                    continue;
+                if (pass == 0 && strncmp(r->c[c].code, r->p[st->program].code, 2) == 0)
+                    continue;
+                for (int d = 0; d < r->nc && !again; d++)
+                    again = todo[d] && strcmp(r->c[d].title, r->c[c].title) == 0;
+                if (!again)
+                    pick = c;
+            }
+        if (pick >= 0 && !filled) {
+            todo[pick] = 1;
+            wanted++;
+        }
+    }
+    return wanted;
+}
+
 /* List scheduling: each term, every course whose prerequisites are met
  * goes into a min-heap keyed so the most urgent comes out first; take it if
  * it fits the credit limit and does not clash, otherwise leave it for a
@@ -286,11 +348,7 @@ int plan_auto(registry *r, int s, int max_credits, int *terms)
     }
     memcpy(saved, st->plan, n);
     memset(st->plan, 0, n);
-    int wanted = 0, left = 0;
-    for (int c = 0; c < r->nc; c++) {
-        todo[c] = !st->done[c] && !registry_is_enrolled(r, s, c) && !registry_wait_position(r, s, c);
-        wanted += todo[c];
-    }
+    int wanted = choose_todo(r, s, todo), left = 0;
     /* a course that depends on one still on a waitlist cannot be placed yet */
     for (int changed = 1; changed;) {
         changed = 0;
@@ -317,6 +375,7 @@ int plan_auto(registry *r, int s, int max_credits, int *terms)
         }
         ix_heap h;
         ixheap_init(&h);
+        int off_semester = 0;
         for (int c = 0; c < r->nc; c++) {
             if (!todo[c] || st->plan[c])
                 continue;
@@ -325,6 +384,10 @@ int plan_auto(registry *r, int s, int max_credits, int *terms)
                 ready = satisfied(r, s, r->g.pre[c].v[i], t);
             if (!ready)
                 continue;
+            if (!registry_runs_in(r, c, plan_term_semester(r, s, t))) {
+                off_semester++;
+                continue;
+            }
             cand[c].course = c;
             cand[c].hn.key = -((long)height[c] * 100 + r->c[c].credits) * 1000 + c;
             if (ixheap_push(&h, &cand[c].hn) != 0) {
@@ -344,6 +407,8 @@ int plan_auto(registry *r, int s, int max_credits, int *terms)
             left--;
         }
         ixheap_free(&h);
+        if (rc == R_OK && !placed && off_semester)
+            continue;   /* what is ready runs in the other half of the year */
         if (rc == R_OK && !placed) {
             if (offered)
                 snprintf(r->detail, sizeof r->detail, "no remaining course fits within %d credits per term", max_credits);
@@ -361,7 +426,7 @@ int plan_auto(registry *r, int s, int max_credits, int *terms)
         registry_log(r, "plan", "%s: plan rebuilt, %d terms at up to %d credits", st->name, *terms, max_credits);
         if (held)
             snprintf(r->detail, sizeof r->detail,
-                     "%d course%s left unplanned: they depend on a course this student is waitlisted for",
+                     "%d course%s left unplanned: they depend on a course this student is waitlisted for or has not passed",
                      held, held == 1 ? "" : "s");
     }
     free(saved);
