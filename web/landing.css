@@ -63,3 +63,48 @@ body.landing main { display: block; }
   .lp-board-cols .lp-col:last-child { display: none; }
 }
 .landing a.btn { text-decoration: none; }
+
+/* ---------- Scroll progress and the pathway timeline ----------
+   Only transform and opacity animate, so scrolling stays on the compositor. */
+.lp-progress { position: fixed; inset: 0 0 auto 0; z-index: 20; height: 3px; pointer-events: none; }
+.lp-progress span { display: block; height: 100%; background: var(--nav-accent); transform-origin: 0 50%; transform: scaleX(var(--sp, 0)); will-change: transform; }
+
+.pw { overflow: hidden; }
+.pw-track { position: relative; display: grid; gap: 28px; margin-top: 48px; padding: 0; list-style: none; }
+.pw-line { position: absolute; top: 0; bottom: 0; left: 50%; width: 2px; margin-left: -1px; background: var(--line); border-radius: 1px; }
+.pw-fill { position: absolute; inset: 0; background: linear-gradient(var(--action), var(--passed)); transform-origin: 50% 0; transform: scaleY(var(--p, 0)); will-change: transform; }
+.pw-stage { position: relative; display: grid; grid-template-columns: 1fr 56px 1fr; align-items: center; }
+.pw-node { grid-column: 2; justify-self: center; z-index: 1; display: grid; place-items: center; width: 44px; height: 44px; border-radius: 50%; background: var(--surface); border: 2px solid var(--line-strong); color: var(--muted); font-size: 14px; font-weight: 700; padding-top: 2px; transition: background var(--mid), border-color var(--mid), color var(--mid), transform 300ms var(--ease); }
+.pw-card { grid-row: 1; grid-column: 1; padding: 20px 22px; background: var(--surface); border: 1px solid var(--line); border-radius: var(--r-l); box-shadow: var(--lift); }
+.pw-stage:nth-child(odd) .pw-card { grid-column: 3; }
+.pw-step { font-size: 13px; font-weight: 650; color: var(--action); margin-bottom: 4px; }
+.pw-card h3 { color: var(--ink); font-size: 19px; margin-bottom: 8px; }
+.pw-card > p:not(.pw-step) { color: var(--muted); }
+.pw-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.pw-chips li { padding: 3px 9px 1px; border-radius: 999px; background: var(--sunken); color: var(--ink); font-size: 13px; font-weight: 600; }
+.pw-stage.is-active .pw-node, .pw-stage.is-past .pw-node { background: var(--action); border-color: var(--action); color: var(--action-fg); }
+.pw-stage.is-active .pw-node { transform: scale(1.12); }
+
+/* revealed by landing.js; without JS everything stays visible */
+.js .pw-card { opacity: 0; transform: translate3d(var(--dx, -24px), 16px, 0); transition: opacity 500ms var(--ease), transform 600ms var(--ease); }
+.js .pw-stage:nth-child(odd) .pw-card { --dx: 24px; }
+.js .pw-stage.is-visible .pw-card { opacity: 1; transform: none; }
+
+.lp-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 56px; }
+.lp-stats div { padding: 18px 20px; border: 1px solid var(--line); border-radius: var(--r-l); background: var(--surface); }
+.lp-stats b { display: block; font-size: 34px; line-height: 1.1; font-weight: 700; color: var(--ink); }
+.lp-stats span { color: var(--muted); font-size: 14px; }
+
+@media (max-width: 900px) {
+  .pw-line { left: 22px; }
+  .pw-stage { grid-template-columns: 44px 1fr; gap: 14px; align-items: start; }
+  .pw-node { grid-column: 1; }
+  .pw-card, .pw-stage:nth-child(odd) .pw-card { grid-column: 2; }
+  .js .pw-card, .js .pw-stage:nth-child(odd) .pw-card { --dx: 20px; }
+  .lp-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .js .pw-card { opacity: 1; transform: none; transition: none; }
+  .pw-node { transition: none; }
+  .pw-stage.is-active .pw-node { transform: none; }
+}

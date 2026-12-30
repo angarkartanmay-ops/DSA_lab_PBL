@@ -11,8 +11,10 @@
 <link rel="stylesheet" href="style.css">
 <link rel="stylesheet" href="landing.css">
 <script src="theme.js"></script>
+<script src="landing.js" defer></script>
 </head>
 <body class="landing">
+<div class="lp-progress" aria-hidden="true"><span></span></div>
 <a class="skip" href="#top">Skip to content</a>
 
 <header class="lp-bar">
@@ -20,6 +22,7 @@
     <a class="lp-brand" href="./"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M11 10.5C18 10.5 14 21.5 21 21.5" fill="none" stroke="#8fb4ff" stroke-width="2.4"/><rect x="3" y="6.5" width="10.5" height="8" rx="2" fill="#eef2f8"/><rect x="18.5" y="17.5" width="10.5" height="8" rx="2" fill="#eef2f8"/></svg><span>CourseFlow</span></a>
     <nav class="lp-links" aria-label="Page">
       <a href="#features">Features</a>
+      <a href="#pathway">Pathway</a>
       <a href="#inside">Data structures</a>
       <a href="#built">How it is built</a>
     </nav>
@@ -72,6 +75,104 @@
         <li><h3>Department overview</h3><p>One chart shows every seat in every course, who is waiting and what changed recently.</p></li>
         <li><h3>Exports</h3><p>Download students, courses or registrations as CSV, everything as JSON, or print one student's plan.</p></li>
       </ul>
+    </div>
+  </section>
+
+  <section class="lp-section pw" id="pathway" aria-labelledby="pathway-title">
+    <div class="lp-wrap">
+      <p class="lp-kicker">The pathway</p>
+      <h2 id="pathway-title">From a text file to a full registrar, in nine stages</h2>
+      <p class="lp-sub">Scroll to follow how CourseFlow fits together, one data structure at a time.</p>
+      <ol class="pw-track">
+        <li class="pw-line" aria-hidden="true"><span class="pw-fill"></span></li>
+        <li class="pw-stage" style="--i:1">
+          <span class="pw-node" aria-hidden="true">01</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 1</p>
+            <h3>Load the catalog</h3>
+            <p>Courses, prerequisites and students load from one text file. Codes go into an AVL tree, so the catalog always comes out sorted, and every word goes into a trie for search as you type.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>AVL tree</li><li>Trie</li><li>O(log n) lookup</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:2">
+          <span class="pw-node" aria-hidden="true">02</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 2</p>
+            <h3>Know every student</h3>
+            <p>Hash tables find any student or course in constant time. Each student's courses this term sit in a singly linked list that is cheap to add to and drop from.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Hash tables</li><li>Linked list</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:3">
+          <span class="pw-node" aria-hidden="true">03</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 3</p>
+            <h3>Register with confidence</h3>
+            <p>Every request passes six checks in order: the student and course exist, not already passed or enrolled, prerequisites done, no timetable clash, at most 22 credits. A refusal always says why.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Day bitmasks</li><li>Rule order</li><li>Clear reasons</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:4">
+          <span class="pw-node" aria-hidden="true">04</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 4</p>
+            <h3>Keep waitlists fair</h3>
+            <p>A full course keeps an indexed binary heap, seniority first, then request order. When a seat frees up the next student moves in, and anyone who can no longer take it is skipped and reported.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Indexed heap</li><li>Auto-promotion</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:5">
+          <span class="pw-node" aria-hidden="true">05</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 5</p>
+            <h3>Guard the curriculum</h3>
+            <p>Prerequisites form a directed acyclic graph. Kahn's algorithm sorts it into levels, depth-first search refuses any edit that would create a cycle, and a stack undoes the last change.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>DAG</li><li>Kahn's algorithm</li><li>DFS</li><li>Undo stack</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:6">
+          <span class="pw-node" aria-hidden="true">06</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 6</p>
+            <h3>Plan every semester</h3>
+            <p>The planner fills up to eight future terms under a credit limit. A heap of ready courses picks the longest dependent chain first, and the board refuses any move that breaks a rule.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Priority heap</li><li>Greedy planner</li><li>8 terms</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:7">
+          <span class="pw-node" aria-hidden="true">07</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 7</p>
+            <h3>Serve it from one C program</h3>
+            <p>A single-threaded HTTP server answers a JSON API and serves the page. It caps headers at 8 KB and bodies at 64 KB, drops silent clients and refuses cross-site requests.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>C11 + POSIX</li><li>JSON API</li><li>Origin checks</li><li>CSP</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:8">
+          <span class="pw-node" aria-hidden="true">08</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 8</p>
+            <h3>Make it a pleasure to use</h3>
+            <p>One set of design tokens drives light and dark themes. Every text colour passes WCAG AA, the planner works from the keyboard, and nothing loads from the network.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Design tokens</li><li>WCAG AA</li><li>Keyboard first</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:9">
+          <span class="pw-node" aria-hidden="true">09</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 9</p>
+            <h3>Prove it works</h3>
+            <p>515 unit checks cover every structure and rule, AddressSanitizer and UBSan runs catch memory errors, and an API script exercises all 111 cases end to end.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>515 unit checks</li><li>111 API checks</li><li>ASan + UBSan</li></ul>
+          </div>
+        </li>
+      </ol>
+      <div class="lp-stats" aria-label="CourseFlow in numbers">
+        <div><b>9</b><span>data structures</span></div>
+        <div><b>26</b><span>courses in the sample catalog</span></div>
+        <div><b>626</b><span>automated checks</span></div>
+        <div><b>0</b><span>outside libraries</span></div>
+      </div>
     </div>
   </section>
 
