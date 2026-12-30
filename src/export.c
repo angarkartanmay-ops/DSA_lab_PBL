@@ -2,7 +2,11 @@
 
 #include <stdint.h>
 #include <stdio.h>
+#include <stdlib.h>
 #include <string.h>
+
+#include "roster.h"
+#include "sort.h"
 
 void csv_field(sbuf *b, const char *s)
 {
@@ -57,15 +61,22 @@ static int enrolled_course(const list_node *n)
     return (int)((intptr_t)n->data - 1);
 }
 
-void export_students_csv(sbuf *b, const registry *r)
+static const char *section_name(const registry *r, int s, char out[2])
 {
-    header(b, "id,name,year,program,semester,credits_this_term,credits_passed,enrolled,waitlisted,passed,planned");
+    out[0] = r->s[s].section ? (char)('A' + r->s[s].section - 1) : '\0';
+    out[1] = '\0';
+    return out;
+}
+
+void export_students_csv(sbuf *b, const registry *r, const int *who, int n)
+{
+    header(b, "id,name,year,program,section,semester,credits_this_term,credits_passed,enrolled,waitlisted,passed,planned");
     sbuf t;
     sb_init(&t);
-    for (int s = 0; s < r->ns; s++) {
+    for (int i = 0; i < n; i++) {
+        int s = who[i];
         const student *st = &r->s[s];
-        if (!st->active)
-            continue;
+        char sec[2];
         int passed = 0;
         for (int c = 0; c < r->nc; c++)
             passed += st->done[c] ? r->c[c].credits : 0;
@@ -73,6 +84,7 @@ void export_students_csv(sbuf *b, const registry *r)
         cell(b, st->name);
         number(b, st->year);
         cell(b, st->program >= 0 ? r->p[st->program].code : "");
+        cell(b, section_name(r, s, sec));
         number(b, registry_semester(r, s));
         number(b, st->credits);
         number(b, passed);
@@ -146,13 +158,52 @@ void export_courses_csv(sbuf *b, const registry *r)
     sb_free(&t);
 }
 
-void export_registrations_csv(sbuf *b, const registry *r)
+static int by_class(const void *ctx, int a, int b)
+{
+    const student *x = &((const registry *)ctx)->s[a], *y = &((const registry *)ctx)->s[b];
+    if (x->program != y->program)
+        return x->program - y->program;
+    if (x->year != y->year)
+        return x->year - y->year;
+    /* students without a section come last */
+    return (x->section ? x->section : SECTIONS_MAX + 1) - (y->section ? y->section : SECTIONS_MAX + 1);
+}
+
+void export_sections_csv(sbuf *b, const registry *r, const int *who, int n)
+{
+    header(b, "program,year,section,roll,id,name");
+    int *order = malloc((size_t)(n ? n : 1) * sizeof *order), roll = 0;
+    if (!order) {
+        b->oom = 1;
+        return;
+    }
+    memcpy(order, who, (size_t)n * sizeof *order);
+    /* the sort is stable, so within a section the names stay in order */
+    b->oom |= roster_sort_by_name(r, order, n) != 0 || merge_sort(order, n, by_class, r) != 0;
+    for (int i = 0; i < n; i++) {
+        const student *st = &r->s[order[i]];
+        char sec[2];
+        roll = i && by_class(r, order[i - 1], order[i]) == 0 ? roll + 1 : 1;
+        csv_field(b, st->program >= 0 ? r->p[st->program].code : "");
+        number(b, st->year);
+        cell(b, section_name(r, order[i], sec));
+        if (st->section)
+            number(b, roll);
+        else
+            sb_putc(b, ',');
+        cell(b, st->id);
+        cell(b, st->name);
+        sb_puts(b, "\r\n");
+    }
+    free(order);
+}
+
+void export_registrations_csv(sbuf *b, const registry *r, const int *who, int n)
 {
     header(b, "student_id,student_name,course_code,course_title,status,detail");
-    for (int s = 0; s < r->ns; s++) {
+    for (int i = 0; i < n; i++) {
+        int s = who[i];
         const student *st = &r->s[s];
-        if (!st->active)
-            continue;
         for (int c = 0; c < r->nc; c++) {
             const char *status = NULL;
             char detail[24] = "";
@@ -231,6 +282,9 @@ static void json_student(sbuf *b, const registry *r, int s)
     json_str(b, st->name);
     sb_puts(b, ",\"program\":");
     json_str(b, st->program >= 0 ? r->p[st->program].code : "");
+    char sec[2];
+    sb_puts(b, ",\"section\":");
+    json_str(b, section_name(r, s, sec));
     sb_printf(b, ",\"year\":%d,\"passed\":", st->year);
     code_array(b, r, s, has_passed);
     sb_puts(b, ",\"enrolled\":");

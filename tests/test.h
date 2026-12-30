@@ -19,6 +19,8 @@ void test_ds(void);
 void test_tree(void);
 void test_graph(void);
 void test_registry(void);
+void test_roster(void);
+void test_import(void);
 void test_plan(void);
 void test_scheme(void);
 void test_json(void);

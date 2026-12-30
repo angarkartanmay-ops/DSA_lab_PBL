@@ -3,6 +3,7 @@
 #include <string.h>
 
 #include "export.h"
+#include "roster.h"
 
 static int field_is(const char *in, const char *want)
 {
@@ -33,10 +34,15 @@ void test_export(void)
     CHECK(registry_load(&r, "tests/data/department.txt", err, sizeof err) == 0);
     sbuf b;
     sb_init(&b);
+    roster_filter f;
+    int who[64];
+    roster_filter_init(&f);
+    int n = roster_select(&r, &f, who);
+    CHECK(n == 24);
 
-    export_students_csv(&b, &r);
+    export_students_csv(&b, &r, who, n);
     CHECK(strncmp(b.buf, "\xEF\xBB\xBF" "id,name,year,", 16) == 0);
-    CHECK(strstr(b.buf, "\r\n22CS025,Siddharth Rao,3,,5,0,") != NULL);
+    CHECK(strstr(b.buf, "\r\n22CS025,Siddharth Rao,3,,,5,0,") != NULL);
     CHECK(strstr(b.buf, "CS301 (position 1)") != NULL);
 
     b.len = 0;
@@ -44,9 +50,18 @@ void test_export(void)
     CHECK(strstr(b.buf, "\r\nCS301,Design and Analysis of Algorithms,0,4,0,0,0,4,4,1,Mon Wed Fri,11:00,12:00,CS201 MA102\r\n") != NULL);
 
     b.len = 0;
-    export_registrations_csv(&b, &r);
+    export_registrations_csv(&b, &r, who, n);
     CHECK(strstr(b.buf, "\r\n22CS025,Siddharth Rao,CS301,Design and Analysis of Algorithms,waitlisted,position 1\r\n") != NULL);
     CHECK(strstr(b.buf, "\r\n23CS011,Ishaan Verma,CS101,Programming Fundamentals,passed,\r\n") != NULL);
+
+    /* class lists: numbered by name, students without a section last */
+    CHECK(sections_move(&r, registry_student(&r, "22CS025"), 2) == R_OK);
+    b.len = 0;
+    export_sections_csv(&b, &r, who, n);
+    CHECK(strstr(b.buf, "\r\n,3,B,1,22CS025,Siddharth Rao\r\n,3,,,") != NULL);
+    b.len = 0;
+    export_sections_csv(&b, &r, who, 0);
+    CHECK(strcmp(b.buf, "\xEF\xBB\xBF" "program,year,section,roll,id,name\r\n") == 0);
 
     b.len = 0;
     export_json(&b, &r);

@@ -15,6 +15,7 @@
 <svg width="0" height="0" style="position:absolute" aria-hidden="true">
   <symbol id="i-overview" viewBox="0 0 20 20"><path d="M3.5 3.5h5.5v7H3.5zM11 3.5h5.5v4H11zM11 9.5h5.5v7H11zM3.5 12.5H9v4H3.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
   <symbol id="i-students" viewBox="0 0 20 20"><circle cx="10" cy="6.8" r="3.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.8 16.8c.6-3.2 3.1-4.9 6.2-4.9s5.6 1.7 6.2 4.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
+  <symbol id="i-sections" viewBox="0 0 20 20"><path d="M3 4.5h6v4.5H3zM11 4.5h6v4.5h-6zM3 11.5h6V16H3zM11 11.5h6V16h-6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
   <symbol id="i-catalog" viewBox="0 0 20 20"><path d="M4 4.5a1.8 1.8 0 0 1 1.8-1.8H16v11.6H5.8A1.8 1.8 0 0 0 4 16.1zM4 16.1a1.8 1.8 0 0 0 1.8 1.8H16v-3.6M7.5 6.5h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
   <symbol id="i-graph" viewBox="0 0 20 20"><path d="M3 3.5h5v4H3zM12 8h5v4h-5zM3 12.5h5v4H3zM8 5.5c3 0 1 4.5 4 4.5M8 14.5c3 0 1-4.5 4-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
   <symbol id="i-programs" viewBox="0 0 20 20"><path d="M3.5 3.5h13v13h-13zM3.5 7.5h13M8 7.5v9M8 12h8.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
@@ -40,9 +41,10 @@
       <button data-view="overview" aria-current="page" title="Overview (1)"><svg width="20" height="20" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span></button>
       <button data-view="programs" title="Programs (2)"><svg width="20" height="20" aria-hidden="true"><use href="#i-programs"/></svg><span>Programs</span></button>
       <button data-view="students" title="Students (3)"><svg width="20" height="20" aria-hidden="true"><use href="#i-students"/></svg><span>Students</span></button>
-      <button data-view="catalog" title="Catalog (4)"><svg width="20" height="20" aria-hidden="true"><use href="#i-catalog"/></svg><span>Catalog</span></button>
-      <button data-view="graph" title="Curriculum (5)"><svg width="20" height="20" aria-hidden="true"><use href="#i-graph"/></svg><span>Curriculum</span></button>
-      <button data-view="bench" title="Benchmark (6)"><svg width="20" height="20" aria-hidden="true"><use href="#i-bench"/></svg><span>Benchmark</span></button>
+      <button data-view="sections" title="Sections (4)"><svg width="20" height="20" aria-hidden="true"><use href="#i-sections"/></svg><span>Sections</span></button>
+      <button data-view="catalog" title="Catalog (5)"><svg width="20" height="20" aria-hidden="true"><use href="#i-catalog"/></svg><span>Catalog</span></button>
+      <button data-view="graph" title="Curriculum (6)"><svg width="20" height="20" aria-hidden="true"><use href="#i-graph"/></svg><span>Curriculum</span></button>
+      <button data-view="bench" title="Benchmark (7)"><svg width="20" height="20" aria-hidden="true"><use href="#i-bench"/></svg><span>Benchmark</span></button>
     </nav>
     <div class="side-foot">
       <button class="side-export" data-export title="Export data (E)"><svg width="18" height="18" aria-hidden="true"><use href="#i-export"/></svg><span>Export data</span></button>
@@ -78,6 +80,10 @@
             <div id="seatmap"><div class="skeleton tall"></div></div>
           </section>
           <div class="ov-side">
+            <section class="panel" aria-labelledby="ov-attention-title">
+              <h2 id="ov-attention-title">Needs attention</h2>
+              <div id="ov-attention"><div class="skeleton"></div></div>
+            </section>
             <section class="panel" aria-labelledby="ov-waiting-title">
               <h2 id="ov-waiting-title">Waiting for a seat</h2>
               <div id="ov-waiting"><div class="skeleton"></div></div>
@@ -111,6 +117,21 @@
             </div>
             <label class="search" for="student-q"><svg width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg>
               <input id="student-q" aria-label="Search students" placeholder="Search name or ID" autocomplete="off" spellcheck="false"></label>
+            <div class="filters" id="student-filters" role="group" aria-label="Filter students">
+              <select data-filter="program" aria-label="Branch"></select>
+              <select data-filter="year" aria-label="Year"><option value="">All years</option><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option></select>
+              <select data-filter="section" aria-label="Section"></select>
+              <select data-filter="course" aria-label="Course"></select>
+              <select data-filter="with" aria-label="How the student relates to the course" hidden><option value="">Taking, waiting for or passed it</option><option value="enrolled">Taking it now</option><option value="waiting">On its waitlist</option><option value="passed">Passed it</option><option value="eligible">Can register for it now</option></select>
+              <select data-filter="status" aria-label="Status"><option value="">Any status</option><option value="waiting">On a waitlist</option><option value="idle">No course yet</option><option value="backlog">Has a backlog</option></select>
+              <select data-filter="sort" aria-label="Sort by"><option value="">Sort by year</option><option value="name">Sort by name</option><option value="id">Sort by ID</option><option value="credits">Most credits now</option><option value="passed">Most passed</option></select>
+            </div>
+            <div class="list-tools">
+              <button class="link" id="btn-bulk" title="Register everybody listed for a course" data-needs-server>Register all</button>
+              <a class="link" id="export-list" href="/api/export/students.csv" title="Download the students listed" download data-needs-server>Export</a>
+              <button class="link" id="btn-import" data-needs-server>Import</button>
+              <button class="link" id="btn-clear-students" title="Clear the search and filters" hidden>Clear</button>
+            </div>
           </div>
           <div class="list-body" id="student-list"><div class="skeleton tall"></div></div>
         </aside>
@@ -189,6 +210,36 @@
             </div>
           </div>
         </div>
+      </section>
+
+      <section class="view page" id="view-sections" hidden>
+        <div class="page-head">
+          <div>
+            <h1>Sections</h1>
+            <p id="sec-lead"></p>
+          </div>
+          <div class="page-actions">
+            <button class="btn" id="btn-sec-undo" data-needs-server disabled><svg width="14" height="14"><use href="#i-undo"/></svg>Undo last change</button>
+            <a class="btn" id="sec-export" href="/api/export/sections.csv" download data-needs-server><svg width="15" height="15" aria-hidden="true"><use href="#i-export"/></svg>Export class lists</a>
+            <button class="btn" id="btn-sec-print"><svg width="15" height="15" aria-hidden="true"><use href="#i-print"/></svg>Print attendance sheets</button>
+          </div>
+        </div>
+        <form class="panel sec-form" id="section-form" novalidate>
+          <label class="field" for="sec-program">Branch <select id="sec-program"></select></label>
+          <label class="field" for="sec-year">Year <select id="sec-year"><option value="">All years</option><option value="1">Year 1</option><option value="2">Year 2</option><option value="3">Year 3</option><option value="4">Year 4</option></select></label>
+          <div class="field"><span id="sec-method-label">Arrange students</span>
+            <div class="seg" role="group" aria-labelledby="sec-method-label" id="sec-method">
+              <button type="button" data-method="alphabetical" aria-pressed="true">Alphabetical</button><button type="button" data-method="random" aria-pressed="false">Random</button><button type="button" data-method="balanced" aria-pressed="false">Balanced</button>
+            </div></div>
+          <label class="field" for="sec-by">Decide by <select id="sec-by"><option value="sections">Number of sections</option><option value="size">Students per section</option></select></label>
+          <label class="field" for="sec-count"><span id="sec-count-label">Sections</span> <input id="sec-count" type="number" min="1" max="26" value="2"></label>
+          <label class="field" for="sec-draw" id="sec-draw-field" hidden>Draw number <input id="sec-draw" type="number" min="1" max="999999" placeholder="New draw" aria-describedby="sec-hint"></label>
+          <div class="sec-go"><button type="submit" class="btn btn-primary" data-needs-server>Make sections</button><button type="button" class="btn btn-quiet" id="btn-sec-clear" data-needs-server>Clear sections</button></div>
+          <p class="sec-preview" id="sec-preview" aria-live="polite"></p>
+          <p class="hint" id="sec-hint"></p>
+          <p class="form-error" id="sec-error" role="alert" hidden></p>
+        </form>
+        <div class="sec-list" id="section-list"><div class="skeleton tall"></div></div>
       </section>
 
       <section class="view split wide-list" id="view-catalog" hidden>
@@ -286,7 +337,7 @@
     <h2 id="cm-title">Add course</h2>
     <div class="row2 narrow-first">
       <label class="field" for="cf-code">Code <input id="cf-code" maxlength="8" aria-describedby="cf-code-hint" autocomplete="off" autocapitalize="characters" spellcheck="false"></label>
-      <label class="field" for="cf-title">Title <input id="cf-title" maxlength="63" autocomplete="off"></label>
+      <label class="field" for="cf-title">Title <input id="cf-title" maxlength="95" autocomplete="off"></label>
     </div>
     <p class="hint" id="cf-code-hint">2 letters, 3 digits (the first is 1 to 4), then up to 3 letters, as in MA211TC. A course added here belongs to no program, so every student can take it.</p>
     <div class="row5">
@@ -314,8 +365,10 @@
   <div class="modal-body">
     <h2 id="ex-title">Export data</h2>
     <p class="hint">Downloads show the data as it is right now. CSV files open in Excel or Google Sheets.</p>
+    <label class="check-row" id="ex-filtered-row" hidden><input type="checkbox" id="ex-filtered"> <span id="ex-filtered-text"></span></label>
     <ul class="exports">
       <li><a href="/api/export/students.csv" download data-needs-server><span><b>Students</b><span>Each student with this term's courses, waitlists, passed courses and plan</span></span><em>CSV</em></a></li>
+      <li><a href="/api/export/sections.csv" download data-needs-server><span><b>Class lists</b><span>Students by branch, year and section, with roll numbers</span></span><em>CSV</em></a></li>
       <li><a href="/api/export/courses.csv" download data-needs-server><span><b>Courses</b><span>The catalog with seats, meeting times and prerequisites</span></span><em>CSV</em></a></li>
       <li><a href="/api/export/registrations.csv" download data-needs-server><span><b>Registrations</b><span>One row for each student and course</span></span><em>CSV</em></a></li>
       <li><a href="/api/export/courseflow.json" download data-needs-server><span><b>Everything</b><span>Courses, students and the activity log, for another program</span></span><em>JSON</em></a></li>
@@ -323,6 +376,36 @@
     </ul>
     <div class="modal-foot"><button class="btn" data-close>Close</button></div>
   </div>
+</dialog>
+
+<dialog class="wide" id="bulk-modal" closedby="closerequest" aria-labelledby="bk-title">
+  <form class="modal-body" id="bulk-form" novalidate>
+    <h2 id="bk-title">Register students together</h2>
+    <p id="bk-who"></p>
+    <label class="field" for="bk-course">Course <select id="bk-course"></select></label>
+    <div class="preview" id="bk-preview" aria-live="polite">Choose a course to see what would happen.</div>
+    <p class="hint">Every rule applies to each student: program, semester, prerequisites, clashes and the credit limit. Higher years go first when seats run out.</p>
+    <p class="form-error" id="bk-error" role="alert" hidden></p>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-quiet" data-close>Cancel</button>
+      <button type="submit" class="btn btn-primary" data-needs-server>Register</button>
+    </div>
+  </form>
+</dialog>
+
+<dialog class="wide" id="import-modal" closedby="closerequest" aria-labelledby="im-title">
+  <form class="modal-body" id="import-form" novalidate>
+    <h2 id="im-title">Import students</h2>
+    <p class="hint">Choose a CSV file, or copy the rows from a spreadsheet and paste them below. The first row names the columns: <b>name</b>, <b>program</b> and <b>year</b>, and optionally <b>id</b>, <b>section</b> and <b>passed</b>. A students file from Export data works too. <a id="im-template" download="students-template.csv" href="#">Download a template</a></p>
+    <label class="field" for="im-file">File <input id="im-file" type="file" accept=".csv,.tsv,.txt,text/csv,text/plain"></label>
+    <label class="field" for="im-text">Rows <textarea id="im-text" rows="7" spellcheck="false" autocomplete="off" placeholder="name,program,year&#10;Asha Rao,CS,1"></textarea></label>
+    <div class="preview" id="im-preview" aria-live="polite">Nothing to import yet.</div>
+    <p class="form-error" id="im-error" role="alert" hidden></p>
+    <div class="modal-foot">
+      <button type="button" class="btn btn-quiet" data-close>Cancel</button>
+      <button type="submit" class="btn btn-primary" data-needs-server>Import</button>
+    </div>
+  </form>
 </dialog>
 
 <dialog id="confirm-modal" role="alertdialog" closedby="any" aria-labelledby="confirm-title" aria-describedby="confirm-text">
@@ -340,7 +423,7 @@
   <div class="modal-body">
     <h2 id="help-title">Keyboard shortcuts</h2>
     <dl class="keys">
-      <dt><kbd>1</kbd> to <kbd>6</kbd></dt><dd>Overview, Programs, Students, Catalog, Curriculum, Benchmark</dd>
+      <dt><kbd>1</kbd> to <kbd>7</kbd></dt><dd>Overview, Programs, Students, Sections, Catalog, Curriculum, Benchmark</dd>
       <dt><kbd>N</kbd></dt><dd>Add a student (or a course on Catalog)</dd>
       <dt><kbd>P</kbd></dt><dd>Semester plan</dd>
       <dt><kbd>R</kbd></dt><dd>Register for a course</dd>
@@ -348,7 +431,9 @@
       <dt><kbd>J</kbd> / <kbd>K</kbd></dt><dd>Next or previous program, student or course</dd>
       <dt><kbd>/</kbd></dt><dd>Search</dd>
       <dt><kbd>E</kbd></dt><dd>Export data</dd>
-      <dt><kbd>U</kbd></dt><dd>Undo the last curriculum change (on Curriculum)</dd>
+      <dt><kbd>I</kbd></dt><dd>Import students</dd>
+      <dt><kbd>F</kbd></dt><dd>Filter students</dd>
+      <dt><kbd>U</kbd></dt><dd>Undo the last change (on Curriculum and Sections)</dd>
       <dt><kbd>T</kbd></dt><dd>Switch theme</dd>
       <dt><kbd>Esc</kbd></dt><dd>Close</dd>
     </dl>

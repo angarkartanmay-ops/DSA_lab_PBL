@@ -67,6 +67,8 @@ int registry_reload(registry *r, const char *path, char *err, size_t errlen)
 
 void registry_log(registry *r, const char *kind, const char *fmt, ...)
 {
+    if (r->quiet)
+        return;
     log_entry *e = malloc(sizeof *e);
     if (!e)
         return;
@@ -739,11 +741,11 @@ static int append_student(registry *r, const char *id, const char *name, int yea
 
 static int add_student(registry *r, char **f, int n)
 {
-    int year, prog = n == 6 ? registry_program(r, f[5]) : -1;
-    if (prog < 0 && (r->np || n == 6))
+    int year, prog = n >= 6 ? registry_program(r, f[5]) : -1;
+    if (prog < 0 && (r->np || n >= 6))
         return -1;
     if (strlen(f[1]) == 0 || strlen(f[1]) >= sizeof r->s[0].id || registry_student(r, f[1]) >= 0 ||
-        parse_int(f[3], 1, 4, &year))
+        parse_int(f[3], 1, 4, &year) || (n == 7 && *f[6] && (*f[6] < 'A' || *f[6] > 'Z' || f[6][1])))
         return -1;
     unsigned char *done = calloc((size_t)(r->nc ? r->nc : 1), 1);
     if (!done)
@@ -756,7 +758,10 @@ static int add_student(registry *r, char **f, int n)
         }
         done[c] = 1;
     }
-    return append_student(r, f[1], f[2], year, prog, done, NULL);
+    if (append_student(r, f[1], f[2], year, prog, done, NULL) != 0)
+        return -1;
+    r->s[r->ns - 1].section = n == 7 && *f[6] ? *f[6] - 'A' + 1 : 0;
+    return 0;
 }
 
 /* Two passes: courses first (the graph needs their count), then the rest. */
@@ -807,7 +812,7 @@ int registry_load(registry *r, const char *path, char *err, size_t errlen)
             } else if (n == 6 && strcmp(f[0], "R") == 0) {
                 if (add_row(r, f) != 0)
                     why = "bad scheme row";
-            } else if ((n == 5 || n == 6) && strcmp(f[0], "S") == 0) {
+            } else if (n >= 5 && n <= 7 && strcmp(f[0], "S") == 0) {
                 if (add_student(r, f, n) != 0)
                     why = "bad student record";
             } else if (n == 3 && strcmp(f[0], "E") == 0) {
@@ -989,6 +994,15 @@ int registry_add_student(registry *r, const char *id, const char *name, int year
     if (out)
         *out = idx;
     return R_OK;
+}
+
+void registry_pop_student(registry *r)
+{
+    student *st = &r->s[--r->ns];
+    hash_remove(&r->student_index, st->id);
+    free(st->done);
+    free(st->plan);
+    list_free(&st->courses, NULL);
 }
 
 int registry_remove_student(registry *r, int s, int *promoted)

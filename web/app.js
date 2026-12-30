@@ -3,7 +3,7 @@
 
   const DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   const FIRST_HOUR = 8, LAST_HOUR = 18;
-  const VIEWS = ['overview', 'programs', 'students', 'catalog', 'graph', 'bench'];
+  const VIEWS = ['overview', 'programs', 'students', 'sections', 'catalog', 'graph', 'bench'];
   const SEAT_LIMIT = 24;   // above this the seat chart draws a bar, not seats
   const NUMERALS = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII'];
   const OPTIONS_SHOWN = 6;   // longer choose-one lists start folded
@@ -43,6 +43,11 @@
     semester: '',
     program: '',
     linkedOnly: false,
+    find: {},         // filters of the student list, by their name in the API
+    classes: null,    // every branch and year with its sections
+    secStudents: [],  // students of the classes on the Sections view
+    secUndo: false,
+    bulk: null,       // who "Register students together" is about
     graphProgram: 'CS',
     graph: null,
     regPick: null,
@@ -523,6 +528,7 @@
     }
     fill('#program-filter', programOptions('All programs'), 'program');
     fill('#graph-program', programOptions('All programs'), 'graphProgram');
+    renderStudentFilters();
   }
 
   // Programs: the scheme of each one, semester by semester.
@@ -622,13 +628,13 @@
   // Overview: every course that runs now as a chart of its seats.
   async function loadOverview() {
     const current = ticket('overview');
-    let courses, summary, log, waiting;
+    let courses, summary, log, waiting, attention;
     try {
-      [courses, summary, log] = await Promise.all([api('GET', '/api/courses'), api('GET', '/api/summary'), api('GET', '/api/log')]);
+      [courses, summary, log, attention] = await Promise.all([api('GET', '/api/courses'), api('GET', '/api/summary'), api('GET', '/api/log'), api('GET', '/api/attention')]);
       const got = await Promise.allSettled(courses.filter(c => c.waiting).map(c => api('GET', '/api/courses/' + encodeURIComponent(c.code))));
       waiting = got.filter(r => r.status === 'fulfilled').map(r => r.value);
     } catch (e) {
-      if (current() && !S.renderKeys.seatmap) { renderError($('#seatmap'), 'the seat chart', loadOverview); renderError($('#ov-waiting'), 'the waitlists', loadOverview); renderError($('#ov-log'), 'recent activity', loadOverview); }
+      if (current() && !S.renderKeys.seatmap) { renderError($('#seatmap'), 'the seat chart', loadOverview); renderError($('#ov-attention'), 'the students to look at', loadOverview); renderError($('#ov-waiting'), 'the waitlists', loadOverview); renderError($('#ov-log'), 'recent activity', loadOverview); }
       return;
     }
     if (!current()) return;
@@ -651,9 +657,10 @@
       (later.length ? '<details class="seat-level" data-fold="seats-later"' + (S.folds.has('seats-later') ? ' open' : '') + '><summary>Not running this term: ' + plural(later.length, 'course') + ' of ' + (parity() ? 'even' : 'odd') + ' semesters</summary>' +
         bySemester(later).map(g => '<h3>' + semesterName(g.semester) + '</h3>' + g.courses.map(seatRow).join('')).join('') + '</details>' : ''));
 
+    renderAttention(attention);
     render($('#ov-waiting'), waiting.length ? waiting.map(d =>
-      '<div class="wait-item"><div class="line">' + tag(d.course.code) + '<button class="link" data-course="' + esc(d.course.code) + '">' + esc(d.course.title) + '</button></div><p>' +
-      d.waitlist.slice(0, 3).map(p => p.position + '. ' + esc(p.name)).join(', ') + (d.waitlist.length > 3 ? ' and ' + (d.waitlist.length - 3) + ' more' : '') + '</p></div>').join('')
+      '<div class="wait-item"><div class="line">' + tag(d.course.code) + '<button class="link" data-course="' + esc(d.course.code) + '">' + esc(d.course.title) + '</button></div><div class="wait-who"><p>' +
+      d.waitlist.slice(0, 3).map(p => p.position + '. ' + esc(p.name)).join(', ') + (d.waitlist.length > 3 ? ' and ' + (d.waitlist.length - 3) + ' more' : '') + '</p>' + moreSeats(d.course) + '</div></div>').join('')
       : '<p class="hint">Every request has a seat.</p>');
 
     render($('#ov-log'), log.length ? '<ul class="feed">' + log.slice(0, 7).map(e =>
@@ -684,13 +691,137 @@
     Motion.rise($$('#ov-log .feed li'), { x: -8, y: 0, delay: 240, step: 40 });
   }
 
+  // Links to the students somebody should look at.
+  function renderAttention(a) {
+    const item = (n, text, show) => n ? '<li><button class="link" ' + show + '><b>' + n + '</b> ' + text(n) + '</button></li>' : '';
+    const show = filter => 'data-show="' + esc(JSON.stringify(filter)) + '"';
+    const people = n => n === 1 ? 'student' : 'students';
+    const html = item(a.waiting, n => people(n) + ' waiting for a seat', show({ status: 'waiting' })) +
+      item(a.idle, n => people(n) + ' without a course this term', show({ status: 'idle' })) +
+      item(a.backlog, n => people(n) + ' with courses left from earlier semesters', show({ status: 'backlog' })) +
+      item(a.unsectioned, n => people(n) + ' not in a section', show({ section: 'none' }));
+    render($('#ov-attention'), html ? '<ul class="attention">' + html + '</ul>' : '<p class="hint">Nothing needs attention.</p>');
+  }
+
+  // The seats that would clear a waitlist, if the course may have that many.
+  function moreSeats(c) {
+    const want = c.enrolled + c.waiting;
+    return want > 300 ? '' : '<button class="btn btn-sm" data-more-seats="' + esc(c.code) + '" data-capacity="' + want + '" data-key="seats-' + esc(c.code) + '" data-needs-server>Add ' + plural(want - c.capacity, 'seat') + '</button>';
+  }
+
+  function addSeats(code, capacity) {
+    once('capacity', async () => {
+      try {
+        const r = await api('POST', '/api/courses/' + encodeURIComponent(code) + '/capacity', { capacity });
+        toast(code + ' now has ' + capacity + ' seats; ' + r.promoted + ' moved in from the waitlist.');
+        await refreshAll();
+      } catch (e) {
+        failed(e);
+      }
+    });
+  }
+
+  // Student filters. The names are those of the API, so one object describes
+  // a list, its export and a registration for everybody in it.
+  function studentFilter() {
+    const f = {}, q = $('#student-q').value.trim();
+    if (q) f.q = q;
+    ['program', 'year', 'section', 'course', 'with', 'status', 'sort'].forEach(k => { if (S.find[k] && (k !== 'with' || S.find.course)) f[k] = S.find[k]; });
+    return f;
+  }
+
+  function filterActive() {
+    return Object.keys(studentFilter()).some(k => k !== 'sort');
+  }
+
+  function queryOf(filter) {
+    const q = new URLSearchParams(filter).toString();
+    return q ? '?' + q : '';
+  }
+
+  function className(program, year, section) {
+    return (program ? program + ' ' : '') + 'year ' + year + (section ? ', ' + section : '');
+  }
+
+  function describeFilter(f) {
+    const say = [];
+    if (f.program) say.push((programOf(f.program) || { name: f.program }).name + ' (' + f.program + ')');
+    if (f.year) say.push('year ' + f.year);
+    if (f.section) say.push(f.section === 'none' ? 'not in a section' : 'section ' + f.section);
+    if (f.course) say.push({ enrolled: 'taking ', waiting: 'waiting for ', passed: 'passed ', eligible: 'able to register for ' }[f.with] + f.course);
+    if (f.course && !f.with) say[say.length - 1] = 'with ' + f.course;
+    if (f.status) say.push({ waiting: 'on a waitlist', idle: 'no course yet', backlog: 'with a backlog' }[f.status]);
+    if (f.q) say.push('matching \u201c' + f.q + '\u201d');
+    return say.length ? say.join(', ') : 'every student';
+  }
+
+  // Courses by semester, only those of one program if given.
+  function courseOptions(first, program) {
+    const p = programOf(program), own = p && new Set(p.semesters.flatMap(m => m.rows.flatMap(r => r.options)));
+    const listed = S.all.filter(c => !own || own.has(c.code) || (S.inScheme && !S.inScheme.has(c.code)));
+    return '<option value="">' + first + '</option>' + bySemester(listed).map(g => '<optgroup label="' + semesterName(g.semester) + '">' + g.courses.map(c =>
+      '<option value="' + esc(c.code) + '">' + esc(c.code + ' ' + c.title) + '</option>').join('') + '</optgroup>').join('');
+  }
+
+  function renderStudentFilters() {
+    if (!S.classes) return;
+    const letters = new Set();
+    let loose = 0;
+    S.classes.forEach(c => {
+      if ((S.find.program && c.program !== S.find.program) || (S.find.year && String(c.year) !== S.find.year)) return;
+      c.sections.forEach(x => letters.add(x.name));
+      loose += c.unassigned;
+    });
+    S.inScheme = new Set(S.programs.flatMap(p => p.semesters.flatMap(m => m.rows.flatMap(r => r.options))));
+    const options = {
+      program: programOptions('All branches'),
+      section: '<option value="">All sections</option>' + Array.from(letters).sort().map(x => '<option value="' + x + '">Section ' + x + '</option>').join('') + (loose ? '<option value="none">No section</option>' : ''),
+      course: courseOptions('All courses', S.find.program)
+    };
+    $$('#student-filters select').forEach(el => {
+      const key = el.dataset.filter, id = 'find-' + key;
+      if (options[key] && S.renderKeys[id] !== options[key]) { S.renderKeys[id] = options[key]; el.innerHTML = options[key]; }
+      el.value = S.find[key] || '';
+      if (el.selectedIndex < 0) { S.find[key] = ''; el.value = ''; }   // that section or course is gone
+      el.classList.toggle('is-set', !!S.find[key]);
+    });
+    $('[data-filter="with"]').hidden = !S.find.course;
+  }
+
+  function clearStudentFilters() {
+    $('#student-q').value = '';
+    S.find = {};
+    renderStudentFilters();
+  }
+
+  // From anywhere else in the app: the student list with these filters.
+  function showStudents(filter) {
+    clearStudentFilters();
+    S.find = Object.assign({}, filter);
+    renderStudentFilters();
+    setView('students');
+    openDetail(false);
+    loadStudents().then(showListed);
+  }
+
+  // After filtering, the profile on the right is of somebody in the list.
+  function showListed() {
+    const row = $('#student-list .row');
+    if (row && !S.students.some(s => s.id === S.sid)) selectStudent(row.dataset.sid);
+  }
+
+  function showStudentInList(id) {
+    if (S.students.some(s => s.id === id)) return;
+    clearStudentFilters();
+    loadStudents();
+  }
+
   // Student list.
   async function loadStudents() {
     const current = ticket('students');
-    const q = $('#student-q').value.trim();
     let list;
     try {
-      list = await api('GET', '/api/students' + (q ? '?q=' + encodeURIComponent(q) : ''));
+      list = await api('GET', '/api/students' + queryOf(studentFilter()));
     } catch (e) {
       if (current() && $('#student-list .skeleton')) renderError($('#student-list'), 'the students', loadStudents);
       return;
@@ -699,26 +830,30 @@
     S.students = list;
     renderStudents();
     // the first one on screen: students are grouped by year
-    const first = [1, 2, 3, 4].map(y => list.find(s => s.year === y)).find(Boolean);
+    const first = S.find.sort ? list[0] : [1, 2, 3, 4].map(y => list.find(s => s.year === y)).find(Boolean);
     if (!S.sid && first) await selectStudent(first.id);
     else if (!S.sid) showNoStudent(true);
   }
 
   function renderStudents() {
-    $('#student-count').textContent = S.students.length;
+    const total = S.classes ? S.classes.reduce((n, c) => n + c.students, 0) : S.students.length, narrowed = filterActive();
+    $('#student-count').textContent = S.students.length + (narrowed && total !== S.students.length ? '/' + total : '');
+    $('#export-list').setAttribute('href', '/api/export/students.csv' + queryOf(studentFilter()));
+    $('#btn-clear-students').hidden = !narrowed && !S.find.sort;
+    $('#btn-bulk').hidden = !S.students.length;
     if (!S.students.length) {
-      render($('#student-list'), $('#student-q').value.trim() ? '<p class="empty">No student matches that search.</p>' : '<p class="empty">No students yet. Add the first one.</p>');
+      render($('#student-list'), narrowed ? '<p class="empty">No student matches. Try fewer filters.</p>' : '<p class="empty">No students yet. Add the first one.</p>');
       return;
     }
     let html = '';
-    [1, 2, 3, 4].forEach(y => {
-      const group = S.students.filter(s => s.year === y);
+    (S.find.sort ? [0] : [1, 2, 3, 4]).forEach(y => {
+      const group = y ? S.students.filter(s => s.year === y) : S.students;
       if (!group.length) return;
-      html += '<div class="group-label">Year ' + y + '</div>' + group.map(s => {
+      html += (y ? '<div class="group-label">Year ' + y + '</div>' : '') + group.map(s => {
         const share = s.total ? (s.passed / s.total * 100).toFixed(0) : 0;
         return '<button class="row" data-sid="' + esc(s.id) + '" data-key="s-' + esc(s.id) + '" aria-current="' + (s.id === S.sid) + '">' + monogram(s.name) +
           '<span class="body"><span class="line"><span class="title">' + esc(s.name) + '</span>' + (s.waiting ? '<span class="waits">' + s.waiting + ' waiting</span>' : '') + '</span>' +
-          '<span class="sub"><span>' + esc(s.id) + '</span><span>' + esc(s.program) + ', ' + s.credits + ' credits</span></span>' +
+          '<span class="sub"><span>' + esc(s.id) + '</span><span>' + esc(s.program + (s.section ? ' ' + s.section : '')) + ', ' + s.credits + ' credits</span></span>' +
           '<span class="progress" title="' + s.passed + ' of ' + s.total + ' credits passed"><i style="width:' + share + '%"></i></span></span></button>';
       }).join('');
     });
@@ -813,7 +948,7 @@
     const strip = (program ? program.semesters : []).map(m => block(semesterName(m.semester), m.credits, m.rows.map(r => cell(r.options, r.credits, r.title)).join(''))).join('') +
       (extra.length ? block('Other', Math.max(1, extra.reduce((n, c) => n + c.credits, 0)), extra.map(c => cell([c.code], c.credits, c.title)).join('')) : '');
     render($('#profile-head'),
-      '<div class="who">' + monogram(p.name) + '<div><h1>' + esc(p.name) + '</h1><p>' + esc(p.id) + ', year ' + p.year + ', ' + semWord(p.semester) + ', ' + p.credits + ' of ' + p.maxCredits + ' credits this term</p>' +
+      '<div class="who">' + monogram(p.name) + '<div><h1>' + esc(p.name) + '</h1><p>' + esc(p.id) + ', year ' + p.year + (p.section ? ', section ' + esc(p.section) : '') + ', ' + semWord(p.semester) + ', ' + p.credits + ' of ' + p.maxCredits + ' credits this term</p>' +
       '<button class="link" data-open-program="' + esc(p.program) + '" data-key="open-program">' + esc(p.programName + ' (' + p.program + ')') + '</button></div>' +
       '<button class="btn btn-sm" data-print data-key="print"><svg width="15" height="15" aria-hidden="true"><use href="#i-print"/></svg>Print plan</button></div>' +
       '<div class="strip" role="img" aria-label="' + g.passed + ' of ' + g.total + ' credits passed, ' + g.current + ' this term, ' + g.planned + ' planned">' + strip + '</div>' +
@@ -1399,7 +1534,7 @@
     await submitting('#student-form', async () => {
       const p = await api('POST', '/api/students', body);
       closeDialog($('#student-modal'));
-      $('#student-q').value = '';
+      clearStudentFilters();
       S.sid = p.id;
       clearPick();   // the previous student's pick must not carry over
       setStab('plan');
@@ -1407,6 +1542,7 @@
       setView('students');
       openDetail(true);
       toast('Added ' + p.name + ' as ' + p.id + '.');
+      await loadClasses();
       await Promise.all([loadStudents(), loadSummary(), loadLog()]);
       const row = $('[data-sid="' + CSS.escape(p.id) + '"]');
       if (row) row.scrollIntoView({ block: 'nearest' });
@@ -1567,9 +1703,9 @@
     const options = S.all.filter(x => x.code !== c.code && !c.prereqs.includes(x.code))
       .map(x => '<option value="' + esc(x.code) + '">' + esc(x.code + ' ' + x.title) + '</option>').join('');
     const people = (list, wait) => list.length ? '<div class="table-scroll"><table><thead><tr>' + (wait ? '<th>Place</th>' : '') +
-      '<th>Student</th><th>ID</th><th class="right">Year</th></tr></thead><tbody>' + list.map(p =>
+      '<th>Student</th><th>ID</th><th>Class</th></tr></thead><tbody>' + list.map(p =>
       '<tr>' + (wait ? '<td>' + p.position + '</td>' : '') + '<td><button class="link" data-open-student="' + esc(p.id) + '">' +
-      esc(p.name) + '</button></td><td>' + esc(p.id) + '</td><td class="right">' + p.year + '</td></tr>').join('') + '</tbody></table></div>'
+      esc(p.name) + '</button></td><td>' + esc(p.id) + '</td><td>' + esc(className(p.program, p.year, p.section)) + '</td></tr>').join('') + '</tbody></table></div>'
       : '<p class="hint">' + (wait ? 'Nobody is waiting.' : 'No one has enrolled yet.') + '</p>';
     const tab = (name, label) => '<button role="tab" id="ctab-' + name + '" data-ctab="' + name + '" data-key="ctab-' + name + '" aria-controls="cpanel-' + name +
       '" aria-selected="' + (S.ctab === name) + '" tabindex="' + (S.ctab === name ? 0 : -1) + '">' + label + '</button>';
@@ -1594,7 +1730,8 @@
       '</select><button class="btn" id="req-add-btn" data-needs-server>Add prerequisite</button></div>' +
       '<p class="hint">Links are this project\u2019s reading of the syllabus; the college\u2019s books state no prerequisites. All needed first: ' + (d.allPrereqs.length ? esc(d.allPrereqs.join(', ')) : 'none') + '</p></div>' +
       '<div class="two"><section class="panel"><div class="panel-title"><h2>Enrolled</h2><span class="hint">' + plural(d.roster.length, 'student') + '</span></div>' +
-      people(d.roster, false) + '</section><section class="panel"><div class="panel-title"><h2>Waitlist</h2><span class="hint">Higher year first, then earlier request</span></div>' +
+      people(d.roster, false) + '<div class="panel-links"><button class="link" data-bulk-course="' + esc(c.code) + '" data-key="bulk" data-needs-server>Register students together</button>' +
+      (d.roster.length ? '<a class="link" href="/api/export/students.csv?with=enrolled&amp;sort=name&amp;course=' + encodeURIComponent(c.code) + '" download data-needs-server>Export class list</a>' : '') + '</div></section><section class="panel"><div class="panel-title"><h2>Waitlist</h2><span class="hint">Higher year first, then earlier request</span></div>' +
       people(d.waitlist, true) + '</section></div>'));
     setLinks($('#chain'), c.prereqs.map(x => [x, c.code]).concat(d.unlocks.map(x => [c.code, x])));
   }
@@ -1884,13 +2021,323 @@
     }
   }
 
+  // Sections: a class is one branch and year, and has its own A, B, C.
+  async function loadClasses() {
+    try {
+      const r = await api('GET', '/api/sections');
+      S.classes = r.classes;
+      S.secUndo = r.canUndo;
+    } catch (e) { /* the banner says that the server is away */ }
+  }
+
+  function sectionScope() {
+    const f = {};
+    if ($('#sec-program').value) f.program = $('#sec-program').value;
+    if ($('#sec-year').value) f.year = $('#sec-year').value;
+    return f;
+  }
+
+  function inScope(c) {
+    const f = sectionScope();
+    return (!f.program || c.program === f.program) && (!f.year || String(c.year) === f.year);
+  }
+
+  async function openSections() {
+    const el = $('#sec-program'), html = programOptions('All branches');
+    if (!S.classes) await loadClasses();
+    if (S.renderKeys['sec-program'] !== html) {
+      const before = el.value, fresh = !S.renderKeys['sec-program'];
+      S.renderKeys['sec-program'] = html;
+      el.innerHTML = html;
+      el.value = before;
+      if (fresh && S.classes && S.classes.length) {   // start with the largest class
+        const c = S.classes.reduce((a, b) => b.students > a.students ? b : a);
+        el.value = c.program;
+        $('#sec-year').value = c.year;
+      }
+    }
+    await loadSections();
+  }
+
+  async function loadSections() {
+    const current = ticket('sections');
+    let list;
+    try {
+      list = await api('GET', '/api/students' + queryOf(Object.assign({ sort: 'name' }, sectionScope())));
+    } catch (e) {
+      if (current() && $('#section-list .skeleton')) renderError($('#section-list'), 'the sections', loadSections);
+      return;
+    }
+    if (!current() || !S.classes) return;
+    S.secStudents = list;
+    renderSections();
+  }
+
+  function sectionGroups() {
+    return S.classes.filter(inScope).map(c => {
+      const people = S.secStudents.filter(s => s.program === c.program && s.year === c.year);
+      const names = Array.from(new Set(people.map(s => s.section))).sort((a, b) => !a - !b || (a < b ? -1 : 1));
+      return { c, sections: names.map(name => ({ name, people: people.filter(s => s.section === name) })) };
+    }).filter(g => g.sections.length);
+  }
+
+  function renderSections() {
+    const total = S.classes.reduce((n, c) => n + c.students, 0), loose = S.classes.reduce((n, c) => n + c.unassigned, 0);
+    $('#sec-lead').textContent = !total ? 'There are no students yet.' : loose === total ? 'None of the ' + total + ' students is in a section yet.' : loose ? (total - loose) + ' of ' + total + ' students are in a section.' : 'All ' + total + ' students are in a section.';
+    $('#btn-sec-undo').disabled = !S.secUndo || S.online === false;
+    $('#sec-export').setAttribute('href', '/api/export/sections.csv' + queryOf(sectionScope()));
+    const card = (g, x) => {
+      const filter = { program: g.c.program, year: String(g.c.year), section: x.name || 'none' }, last = g.sections.reduce((m, y) => y.name > m ? y.name : m, '');
+      const letters = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ'.slice(0, Math.min(26, last ? last.charCodeAt(0) - 63 : 1)).split('');
+      const data = esc(JSON.stringify(filter));
+      return '<section class="panel sec-card' + (x.name ? '' : ' sec-none') + '"><div class="panel-title"><h3>' + (x.name ? 'Section ' + x.name : 'No section') + '</h3><span class="hint">' + plural(x.people.length, 'student') + '</span></div>' +
+        '<ol>' + x.people.map(s => '<li><button class="link" data-open-student="' + esc(s.id) + '">' + esc(s.name) + '</button><span class="hint">' + esc(s.id) + '</span>' +
+          '<select data-move="' + esc(s.id) + '" data-key="move-' + esc(s.id) + '" data-needs-server aria-label="Section of ' + esc(s.name) + '"><option value="">None</option>' +
+          letters.map(l => '<option' + (l === x.name ? ' selected' : '') + '>' + l + '</option>').join('') + '</select></li>').join('') + '</ol>' +
+        '<div class="panel-links"><button class="link" data-show="' + data + '">Open list</button><button class="link" data-bulk="' + data + '" data-needs-server>Register for a course</button></div></section>';
+    };
+    render($('#section-list'), sectionGroups().map(g => '<section class="sec-class"><h2>' + esc((programOf(g.c.program) || { name: '' }).name + (g.c.program ? ' (' + g.c.program + ')' : 'Students')) + ', year ' + g.c.year +
+      ' <span class="count">' + plural(g.c.students, 'student') + '</span></h2><div class="sec-cards">' + g.sections.map(x => card(g, x)).join('') + '</div></section>').join('') ||
+      '<p class="panel empty">No students in this branch and year. Add or import some first.</p>');
+    previewSections();
+  }
+
+  function sectionMethod() {
+    return $('#sec-method [aria-pressed="true"]').dataset.method;
+  }
+
+  function previewSections() {
+    const by = $('#sec-by').value, n = Number($('#sec-count').value), method = sectionMethod(), groups = (S.classes || []).filter(inScope);
+    $('#sec-count-label').textContent = by === 'size' ? 'At most' : 'Sections';
+    $('#sec-count').max = by === 'size' ? 1000 : 26;
+    $('#sec-draw-field').hidden = method !== 'random';
+    $('#sec-hint').textContent = {
+      alphabetical: 'The first names go to section A, the next to B, and so on.',
+      random: 'Every student is equally likely to land in any section. Enter the number of an earlier draw to repeat it.',
+      balanced: 'Each section gets a similar mix of students with many and few credits passed.'
+    }[method];
+    $('#sec-error').hidden = true;
+    let text = '';
+    if (!groups.length) text = 'There are no students in this branch and year.';
+    else if (!Number.isInteger(n) || n < 1) text = 'Enter a whole number of 1 or more.';
+    else if (groups.length > 1) text = groups.length + ' classes are divided separately, each into ' + (by === 'size' ? 'sections of at most ' + n : 'up to ' + plural(n, 'section')) + '.';
+    else {
+      const all = groups[0].students, k = by === 'size' ? Math.ceil(all / n) : n, small = Math.floor(all / k);
+      text = k > all ? 'There are only ' + plural(all, 'student') + ', too few for ' + k + ' sections.'
+        : plural(all, 'student') + ' make ' + plural(k, 'section') + ' of ' + (all % k ? small + ' or ' + (small + 1) : small) + '.';
+      if (groups[0].sections.length) text += ' This replaces the current ' + plural(groups[0].sections.length, 'section') + '.';
+    }
+    $('#sec-preview').textContent = text;
+  }
+
+  function changeSections(body, done) {
+    return once('sections', async () => {
+      try {
+        const r = await api('POST', '/api/sections', body);
+        S.classes = r.classes;
+        S.secUndo = r.canUndo;
+        toast(typeof done === 'function' ? done(r) : done);
+      } catch (e) {
+        if (body.action === 'make') { $('#sec-error').textContent = refusal(e); $('#sec-error').hidden = false; } else failed(e);
+        return;
+      }
+      await refreshAll();
+      if (body.action === 'make') Motion.rise($$('#section-list .sec-card'), { y: 12, step: 30 });
+    });
+  }
+
+  function makeSections(e) {
+    e.preventDefault();
+    const n = Number($('#sec-count').value), f = sectionScope(), method = sectionMethod(), draw = $('#sec-draw').value.trim();
+    const body = { action: 'make', method, program: f.program || '', year: Number(f.year || 0), [$('#sec-by').value]: n };
+    if (method === 'random' && draw) body.draw = Number(draw);
+    changeSections(body, r => {
+      const made = r.classes.filter(inScope).reduce((k, c) => k + c.sections.length, 0);
+      return plural(made, 'section') + ' made' + (r.divided > 1 ? ' in ' + r.divided + ' classes' : '') + (r.draw ? '. Draw number ' + r.draw + '.' : '.');
+    });
+  }
+
+  async function moveStudent(id, section) {
+    try {
+      await api('POST', '/api/students/' + encodeURIComponent(id) + '/section', { section });
+      await refreshAll();
+    } catch (e) {
+      failed(e);
+      delete S.renderKeys['section-list'];   // the menu shows a section the student is not in
+      renderSections();
+    }
+  }
+
+  // One sheet per section, with empty columns to mark attendance by hand.
+  function attendanceSheets() {
+    const groups = sectionGroups(), blank = '<td></td>'.repeat(8);
+    if (!groups.length) return '<h1>CourseFlow</h1><p>No students in this branch and year.</p>';
+    return groups.map(g => g.sections.map(x => '<section class="sheet"><h1>' + esc((programOf(g.c.program) || { name: '' }).name) + ', year ' + g.c.year + (x.name ? ', section ' + x.name : ', no section') + '</h1><p>' +
+      plural(x.people.length, 'student') + '. Subject: ____________________ Month: ____________</p><table class="attendance"><thead><tr><th>No.</th><th>ID</th><th>Name</th>' + blank.replace(/td/g, 'th') + '</tr></thead><tbody>' +
+      x.people.map((s, i) => '<tr><td>' + (i + 1) + '</td><td>' + esc(s.id) + '</td><td>' + esc(s.name) + '</td>' + blank + '</tr>').join('') + '</tbody></table></section>').join('')).join('');
+  }
+
+  function bindSections() {
+    $('#section-form').addEventListener('submit', makeSections);
+    ['#sec-program', '#sec-year'].forEach(id => $(id).addEventListener('change', loadSections));
+    $('#sec-by').addEventListener('change', previewSections);
+    $('#sec-count').addEventListener('input', previewSections);
+    $('#sec-method').addEventListener('click', e => {
+      const b = e.target.closest('button');
+      if (b) { press('#sec-method', 'method', b.dataset.method); previewSections(); }
+    });
+    $('#btn-sec-clear').onclick = () => {
+      const f = sectionScope();
+      changeSections({ action: 'clear', program: f.program || '', year: Number(f.year || 0) }, 'Sections cleared. Undo brings them back.');
+    };
+    $('#btn-sec-undo').onclick = () => changeSections({ action: 'undo' }, 'Last change to the sections undone.');
+    $('#btn-sec-print').onclick = () => window.print();
+    $('#section-list').addEventListener('change', e => { if (e.target.dataset.move) moveStudent(e.target.dataset.move, e.target.value); });
+    $('#bulk-form').addEventListener('submit', submitBulk);
+    $('#bk-course').addEventListener('change', previewBulk);
+    $('#import-form').addEventListener('submit', submitImport);
+    $('#im-text').addEventListener('input', debounce(previewImport, 300));
+    $('#im-file').addEventListener('change', readImport);
+    $('#ex-filtered').addEventListener('change', scopeExports);
+  }
+
+  // The files about students can be limited to the list on screen.
+  function scopeExports() {
+    const query = $('#ex-filtered').checked ? queryOf(studentFilter()) : '';
+    $$('#export-modal a').forEach(a => {
+      const path = a.getAttribute('href').split('?')[0];
+      a.setAttribute('href', path + (/(students|sections|registrations)\.csv$/.test(path) ? query : ''));
+    });
+  }
+
+  // Register a list of students for one course. The server is asked first
+  // what would happen, so the button can say how many it will register.
+  function openBulk(filter, course) {
+    const f = Object.assign({}, filter);
+    delete f.sort;
+    S.bulk = { filter: f, byCourse: !!course };
+    $('#bk-error').hidden = true;
+    $('#bk-course').innerHTML = courseOptions('Choose a course', f.program);
+    $('#bk-course').value = course || '';
+    openDialog($('#bulk-modal'), $('#bk-course'));
+    previewBulk();
+  }
+
+  function bulkBody(dryRun) {
+    const course = $('#bk-course').value;
+    return { course, dryRun, filter: S.bulk.byCourse ? { course, with: 'eligible' } : S.bulk.filter };
+  }
+
+  function bulkOutcome(r) {
+    const why = r.reasons.map(x => '<li>' + plural(x.students, 'student') + ': ' + esc(x.message) + '</li>').join('');
+    const gets = [r.enrolled && '<b>' + plural(r.enrolled, 'student') + '</b> will get a seat', r.waitlisted && '<b>' + plural(r.waitlisted, 'student') + '</b> will join the waitlist'].filter(Boolean);
+    return (gets.length ? '<p>' + gets.join(' and ') + '.</p>'
+      : '<p>' + (r.matched ? 'None of these students can register.' : 'No student can register for this course now.') + '</p>') + (why ? '<ul>' + why + '</ul>' : '');
+  }
+
+  async function previewBulk() {
+    const current = ticket('bulk'), box = $('#bk-preview'), go = $('#bulk-form [type=submit]'), course = $('#bk-course').value;
+    $('#bk-who').textContent = S.bulk.byCourse ? 'Every student who can take the course now.' : 'For ' + describeFilter(S.bulk.filter) + '.';
+    go.disabled = true;
+    go.textContent = 'Register';
+    box.className = 'preview';
+    if (!course) { box.textContent = 'Choose a course to see what would happen.'; return; }
+    try {
+      const r = await api('POST', '/api/register-all', bulkBody(true));
+      if (!current()) return;
+      const n = r.enrolled + r.waitlisted;
+      box.innerHTML = bulkOutcome(r);
+      box.className = 'preview ' + (!n ? 'bad' : r.waitlisted ? 'wait' : 'ok');
+      go.disabled = !n;
+      if (n) go.textContent = 'Register ' + plural(n, 'student');
+    } catch (e) {
+      if (current()) { box.textContent = refusal(e); box.className = 'preview bad'; }
+    }
+  }
+
+  async function submitBulk(e) {
+    e.preventDefault();
+    if ($('#bulk-form [type=submit]').disabled) return;
+    const body = bulkBody(false);
+    $('#bk-error').hidden = true;
+    await submitting('#bulk-form', async () => {
+      const r = await api('POST', '/api/register-all', body);
+      closeDialog($('#bulk-modal'));
+      toast(body.course + ': ' + [r.enrolled && r.enrolled + ' enrolled', r.waitlisted && r.waitlisted + ' waitlisted', r.refused && r.refused + ' could not register'].filter(Boolean).join(', ') + '.');
+      await refreshAll();
+    }, $('#bk-error'));
+  }
+
+  // Import: the text box holds what will be sent, so a row can be corrected in place.
+  function openImport() {
+    const codes = S.programs.map(p => p.code);
+    $('#im-template').href = 'data:text/csv;charset=utf-8,' + encodeURIComponent('id,name,program,year,section,passed\r\n,Asha Rao,' + (codes[0] || '') + ',1,A,\r\n,Dev Shah,' + (codes[1] || codes[0] || '') + ',1,B,\r\n');
+    $('#im-file').value = $('#im-text').value = '';
+    $('#im-error').hidden = true;
+    openDialog($('#import-modal'), $('#im-file'));
+    previewImport();
+  }
+
+  async function readImport() {
+    const file = $('#im-file').files[0];
+    if (!file) return;
+    const text = await file.text();
+    if (text.includes('\0')) {
+      $('#im-text').value = '';
+      await previewImport();
+      $('#im-preview').textContent = 'This is not a text file. In Excel or Google Sheets, save the sheet as CSV first.';
+      $('#im-preview').className = 'preview bad';
+      return;
+    }
+    $('#im-text').value = text;
+    previewImport();
+  }
+
+  async function previewImport() {
+    const current = ticket('import'), box = $('#im-preview'), go = $('#import-form [type=submit]'), csv = $('#im-text').value;
+    go.disabled = true;
+    go.textContent = 'Import';
+    box.className = 'preview';
+    if (!csv.trim()) { box.textContent = 'Nothing to import yet.'; return; }
+    if (new Blob([JSON.stringify({ csv, dryRun: true })]).size > 65536) {
+      box.textContent = 'This is more than one import can take (64 KB). Split it into smaller files.';
+      box.className = 'preview bad';
+      return;
+    }
+    try {
+      const r = await api('POST', '/api/import', { csv, dryRun: true });
+      if (!current()) return;
+      box.innerHTML = '<p><b>' + plural(r.added, 'student') + '</b> ready to import' + (r.failed ? '. <b>' + plural(r.failed, 'row') + '</b> will be skipped:' : '.') + '</p>' + (r.failed ? '<ul>' + r.errors.map(x =>
+        '<li>Line ' + x.line + (x.name ? ', ' + esc(x.name) : '') + ': ' + esc(x.message) + '</li>').join('') + (r.failed > r.errors.length ? '<li>and ' + (r.failed - r.errors.length) + ' more</li>' : '') + '</ul>' : '');
+      box.className = 'preview ' + (!r.added ? 'bad' : r.failed ? 'wait' : 'ok');
+      go.disabled = !r.added;
+      if (r.added) go.textContent = 'Import ' + plural(r.added, 'student');
+    } catch (e) {
+      if (current()) { box.textContent = refusal(e); box.className = 'preview bad'; }
+    }
+  }
+
+  async function submitImport(e) {
+    e.preventDefault();
+    if ($('#import-form [type=submit]').disabled) return;
+    $('#im-error').hidden = true;
+    await submitting('#import-form', async () => {
+      const r = await api('POST', '/api/import', { csv: $('#im-text').value });
+      closeDialog($('#import-modal'));
+      toast(plural(r.added, 'student') + ' imported' + (r.failed ? '; ' + plural(r.failed, 'row') + ' skipped.' : '.'));
+      await refreshAll();
+    }, $('#im-error'));
+  }
+
   // Shared.
   async function refreshAll() {
-    await loadAllCourses();
+    await Promise.all([loadAllCourses(), loadClasses()]);
+    renderStudentFilters();
     const jobs = [loadStudents(), loadLog(), loadGraph(), loadSummary()];
     if (S.sid) jobs.push(loadProfile());
     if (S.view === 'overview') jobs.push(loadOverview());
     if (S.view === 'catalog') jobs.push(loadCourses(), loadCourse());
+    if (S.view === 'sections') jobs.push(loadSections());
     await Promise.all(jobs);
   }
 
@@ -1913,6 +2360,7 @@
       if (S.profile) enterProfile();
       else loadStudents();
     }
+    if (view === 'sections') openSections().then(() => { if (S.view === 'sections') Motion.rise($$('#section-list .sec-card'), { y: 12, step: 30 }); });
     if (view === 'catalog') {
       Motion.rise($$('#course-list .row'), { x: -10, y: 0, step: 20 });
       loadCourses();
@@ -1949,12 +2397,18 @@
     const p = S.sid && S.profile;
     $('#btn-print').disabled = !p;
     $('#print-who').textContent = p ? 'For ' + p.name + ' (' + p.id + '), ready to hand over' : 'Pick a student first';
+    const some = filterActive() && S.students.length;
+    $('#ex-filtered-row').hidden = !some;
+    $('#ex-filtered').checked = false;
+    if (some) $('#ex-filtered-text').innerHTML = 'Only the ' + plural(S.students.length, 'student') + ' in the current filter<span class="why">' + esc(describeFilter(studentFilter())) + '</span>';
+    scopeExports();
     openDialog($('#export-modal'));
   }
 
   // A plain page for paper: the dark board does not print well.
   function fillPrintSheet() {
     const sheet = $('#print-sheet'), p = S.sid && S.profile;
+    if (S.view === 'sections' && !S.printPlan) { sheet.innerHTML = attendanceSheets(); return; }
     if (!p) { sheet.innerHTML = '<h1>CourseFlow</h1><p>Pick a student to print their semester plan.</p>'; return; }
     const credits = list => list.reduce((n, c) => n + c.credits, 0);
     const part = (title, list) => !list.length ? '' : '<h2>' + title + ', ' + credits(list) + ' credits</h2><table><thead><tr><th>Code</th><th>Course</th><th>Meets</th><th>Credits</th></tr></thead><tbody>' +
@@ -1982,8 +2436,10 @@
 
   function printPlan() {
     if ($('#export-modal').open) closeDialog($('#export-modal'));
+    S.printPlan = true;   // the plan was asked for, also when it is printed from the Sections view
     fillPrintSheet();
     window.print();
+    S.printPlan = false;
   }
 
   async function resetAll() {
@@ -1993,6 +2449,7 @@
       S.sid = null;
       S.profile = null;
       S.code = null;
+      clearStudentFilters();
       setStab('plan');
       openDetail(false);
       toast('Data reset to the catalog file.');
@@ -2024,6 +2481,8 @@
     if (e.repeat && k !== 'j' && k !== 'k') return;   // holding a key must not repeat an action
     if (k >= '1' && k <= String(VIEWS.length) && k.length === 1) setView(VIEWS[Number(k) - 1]);
     else if (k === 'e') openExport();
+    else if (k === 'i') openImport();
+    else if (k === 'f') { if (S.view !== 'students') setView('students'); openDetail(false); $('#student-filters select').focus(); }
     else if (k === 'n') { if (S.view === 'catalog') openCourseForm(); else openStudentForm(); }
     else if (k === '/') {
       const target = { students: '#student-q', catalog: '#course-q' }[S.view];
@@ -2038,7 +2497,7 @@
       else if (S.view === 'programs') stepList('#program-list .row', 'program', dir, selectProgram);
       else if (S.view === 'catalog') stepList('#course-list .row', 'code', dir, selectCourse);
     }
-    else if (k === 'u') { if (S.view === 'graph' && S.graph && S.graph.canUndo) undo(); }
+    else if (k === 'u') { if (S.view === 'graph' && S.graph && S.graph.canUndo) undo(); else if (S.view === 'sections' && S.secUndo) changeSections({ action: 'undo' }, 'Last change to the sections undone.'); }
     else if (k === 't') toggleTheme();
     else if (k === '?') openDialog($('#help-modal'));
     else return;
@@ -2072,6 +2531,14 @@
         next.focus();
       });
     });
+    $('#student-filters').addEventListener('change', e => {
+      S.find[e.target.dataset.filter] = e.target.value;
+      renderStudentFilters();
+      loadStudents().then(showListed);
+    });
+    $('#btn-clear-students').onclick = () => { clearStudentFilters(); loadStudents(); $('#student-q').focus(); };
+    $('#btn-bulk').onclick = () => openBulk(studentFilter());
+    $('#btn-import').onclick = openImport;
     $('#btn-add-student').onclick = openStudentForm;
     $$('[data-add-student]').forEach(b => b.addEventListener('click', openStudentForm));
     $('#btn-auto').onclick = autoPlan;
@@ -2128,6 +2595,7 @@
       const b = e.target.closest('button');
       if (b) b.setAttribute('aria-pressed', String(b.getAttribute('aria-pressed') !== 'true'));
     });
+    bindSections();
     $('#cf-start').innerHTML = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17].map(h => '<option value="' + h + '">' + hh(h) + '</option>').join('');
   }
 
@@ -2173,7 +2641,15 @@
         return;
       }
       const stu = e.target.closest('[data-open-student]');
-      if (stu) { setView('students'); selectStudent(stu.dataset.openStudent); openDetail(true); return; }
+      if (stu) { showStudentInList(stu.dataset.openStudent); setView('students'); selectStudent(stu.dataset.openStudent); openDetail(true); return; }
+      const list = e.target.closest('[data-show]');
+      if (list) { showStudents(JSON.parse(list.dataset.show)); return; }
+      const many = e.target.closest('[data-bulk]');
+      if (many) { openBulk(JSON.parse(many.dataset.bulk)); return; }
+      const fill = e.target.closest('[data-bulk-course]');
+      if (fill) { openBulk({ with: 'eligible', course: fill.dataset.bulkCourse }, fill.dataset.bulkCourse); return; }
+      const seats = e.target.closest('[data-more-seats]');
+      if (seats) { addSeats(seats.dataset.moreSeats, Number(seats.dataset.capacity)); return; }
       if (e.target.closest('#cap-save')) saveCapacity();
       if (e.target.closest('#req-add-btn')) changePrereq('add', $('#req-add').value);
     });
@@ -2230,7 +2706,7 @@
     window.addEventListener('beforeprint', fillPrintSheet);
     Motion.slider($('.views'), '[aria-current="page"]');
     Motion.slider($('.subtabs'), '[aria-selected="true"]');
-    ['#semester-filter', '#sf-year'].forEach(id => Motion.slider($(id), '[aria-pressed="true"]'));
+    ['#semester-filter', '#sf-year', '#sec-method'].forEach(id => Motion.slider($(id), '[aria-pressed="true"]'));
     window.addEventListener('resize', () => {
       drawBench();
       if ($('#chain')) drawLinks($('#chain'));

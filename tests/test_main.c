@@ -16,6 +16,8 @@ int main(void)
     run("tree", test_tree);
     run("graph", test_graph);
     run("registry", test_registry);
+    run("roster", test_roster);
+    run("import", test_import);
     run("plan", test_plan);
     run("scheme", test_scheme);
     run("json", test_json);

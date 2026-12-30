@@ -10,9 +10,11 @@
 #include "bench.h"
 #include "export.h"
 #include "http.h"
+#include "import.h"
 #include "json.h"
 #include "plan.h"
 #include "registry.h"
+#include "roster.h"
 
 typedef struct {
     registry r;
@@ -153,6 +155,18 @@ static void get_courses(app *a, const http_request *req, http_response *res)
     free(lv);
 }
 
+static const char *program_code(const registry *r, int s)
+{
+    return r->s[s].program >= 0 ? r->p[r->s[s].program].code : "";
+}
+
+static const char *section_text(const registry *r, int s, char out[2])
+{
+    out[0] = r->s[s].section ? (char)('A' + r->s[s].section - 1) : '\0';
+    out[1] = '\0';
+    return out;
+}
+
 static void write_people(sbuf *b, const registry *r, const int *who, int n, int with_pos)
 {
     sb_putc(b, '[');
@@ -162,7 +176,11 @@ static void write_people(sbuf *b, const registry *r, const int *who, int n, int 
         json_str(b, s->id);
         sb_puts(b, ",\"name\":");
         json_str(b, s->name);
-        sb_printf(b, ",\"year\":%d", s->year);
+        sb_printf(b, ",\"year\":%d,\"program\":", s->year);
+        json_str(b, program_code(r, who[i]));
+        char sec[2];
+        sb_puts(b, ",\"section\":");
+        json_str(b, section_text(r, who[i], sec));
         if (with_pos)
             sb_printf(b, ",\"position\":%d", i + 1);
         sb_putc(b, '}');
@@ -301,11 +319,6 @@ static void get_programs(app *a, http_response *res)
     sb_putc(b, ']');
 }
 
-static const char *program_code(const registry *r, int s)
-{
-    return r->s[s].program >= 0 ? r->p[r->s[s].program].code : "";
-}
-
 /* Credits towards the degree: courses open to everybody do not count. */
 static int counts(const registry *r, int s, int c)
 {
@@ -322,45 +335,64 @@ static int degree_credits(const registry *r, int s)
     return total;
 }
 
-static int contains_ci(const char *hay, const char *needle)
+static const char *const filter_keys[] = { "q", "program", "year", "section", "course", "with", "status", "sort" };
+#define FILTER_KEYS (sizeof filter_keys / sizeof filter_keys[0])
+
+static int filter_error(http_response *res, const char *key)
 {
-    size_t n = strlen(needle);
-    for (; *hay; hay++)
-        if (strncasecmp(hay, needle, n) == 0)
-            return 1;
-    return n == 0;
+    char msg[64];
+    snprintf(msg, sizeof msg, "%s is not a usable filter value", key);
+    http_error(res, 422, msg);
+    return -1;
+}
+
+/* Students chosen by the query string. The caller frees *who. */
+static int select_by_query(const registry *r, const char *query, roster_filter *f, int **who, int *n,
+                           http_response *res)
+{
+    char v[NAME_MAX_CHARS * 4 + 4];
+    roster_filter_init(f);
+    for (size_t i = 0; i < FILTER_KEYS; i++)
+        if (http_query_param(query, filter_keys[i], v, sizeof v) == 0 && roster_filter_set(r, f, filter_keys[i], v) != 0)
+            return filter_error(res, filter_keys[i]);
+    *who = malloc((size_t)(r->ns ? r->ns : 1) * sizeof **who);
+    *n = *who ? roster_select(r, f, *who) : -1;
+    if (*n < 0) {
+        free(*who);
+        http_error(res, 500, "out of memory");
+        return -1;
+    }
+    return 0;
 }
 
 static void get_students(app *a, const http_request *req, http_response *res)
 {
-    char q[NAME_MAX_CHARS * 4 + 4] = "";
-    http_query_param(req->query, "q", q, sizeof q);
+    const registry *r = &a->r;
+    roster_filter f;
+    int *who, n;
+    if (select_by_query(r, req->query, &f, &who, &n, res) != 0)
+        return;
     sbuf *b = &res->body;
     res->status = 200;
     sb_putc(b, '[');
-    int first = 1;
-    for (int i = 0; i < a->r.ns; i++) {
-        const student *s = &a->r.s[i];
-        if (!s->active || (q[0] && !contains_ci(s->name, q) && !contains_ci(s->id, q)))
-            continue;
-        int waiting = 0;
-        for (int c = 0; c < a->r.nc; c++)
-            waiting += registry_wait_position(&a->r, i, c) > 0;
-        sb_puts(b, first ? "{\"id\":" : ",{\"id\":");
-        first = 0;
+    for (int i = 0; i < n; i++) {
+        const student *s = &r->s[who[i]];
+        char sec[2];
+        sb_puts(b, i ? ",{\"id\":" : "{\"id\":");
         json_str(b, s->id);
         sb_puts(b, ",\"name\":");
         json_str(b, s->name);
-        int total = degree_credits(&a->r, i), passed = 0;
-        for (int c = 0; c < a->r.nc; c++)
-            passed += s->done[c] ? counts(&a->r, i, c) : 0;
         sb_puts(b, ",\"program\":");
-        json_str(b, program_code(&a->r, i));
-        sb_printf(b, ",\"semester\":%d", registry_semester(&a->r, i));
-        sb_printf(b, ",\"year\":%d,\"credits\":%d,\"enrolled\":%zu,\"waiting\":%d,\"passed\":%d,\"total\":%d}",
-                  s->year, s->credits, s->courses.len, waiting, passed, total);
+        json_str(b, program_code(r, who[i]));
+        sb_puts(b, ",\"section\":");
+        json_str(b, section_text(r, who[i], sec));
+        sb_printf(b, ",\"semester\":%d", registry_semester(r, who[i]));
+        sb_printf(b, ",\"year\":%d,\"credits\":%d,\"enrolled\":%zu,\"waiting\":%d,\"backlog\":%d,\"passed\":%d,\"total\":%d}",
+                  s->year, s->credits, s->courses.len, roster_waiting(r, who[i]), roster_backlog(r, who[i]),
+                  roster_credits_passed(r, who[i]), degree_credits(r, who[i]));
     }
     sb_putc(b, ']');
+    free(who);
 }
 
 /* "note" carries a non-fatal remark from the action that produced this reply,
@@ -392,7 +424,9 @@ static void get_student(app *a, int s, http_response *res, const char *note)
     json_str(b, program_code(r, s));
     sb_puts(b, ",\"programName\":");
     json_str(b, st->program >= 0 ? r->p[st->program].name : "");
-    sb_printf(b, ",\"semester\":%d", registry_semester(r, s));
+    char sec[2];
+    sb_printf(b, ",\"semester\":%d,\"backlog\":%d,\"section\":", registry_semester(r, s), roster_backlog(r, s));
+    json_str(b, section_text(r, s, sec));
 
     int n = 0, total = degree_credits(r, s), passed = 0, planned = 0, current = 0;
     for (int c = 0; c < r->nc; c++) {
@@ -880,36 +914,271 @@ static void post_plan(app *a, int s, const json_value *body, http_response *res)
         get_student(a, s, res, NULL);
 }
 
-/* /api/export/<file>: a dated download of the current data. */
-static void get_export(app *a, const char *file, http_response *res)
+/* Every class (program and year) with its sections. */
+static void get_sections(app *a, http_response *res)
+{
+    const registry *r = &a->r;
+    sbuf *b = &res->body;
+    int first = 1;
+    res->status = 200;
+    sb_puts(b, "{\"classes\":[");
+    for (int p = r->np ? 0 : -1; p < r->np; p++)
+        for (int y = 1; y <= 4; y++) {
+            int in[SECTIONS_MAX + 1] = { 0 }, total = 0;
+            for (int s = 0; s < r->ns; s++)
+                if (r->s[s].active && r->s[s].program == p && r->s[s].year == y) {
+                    in[r->s[s].section]++;
+                    total++;
+                }
+            if (!total)
+                continue;
+            sb_puts(b, first ? "{\"program\":" : ",{\"program\":");
+            first = 0;
+            json_str(b, p >= 0 ? r->p[p].code : "");
+            sb_printf(b, ",\"year\":%d,\"students\":%d,\"unassigned\":%d,\"sections\":[", y, total, in[0]);
+            for (int k = 1, comma = 0; k <= SECTIONS_MAX; k++)
+                if (in[k]) {
+                    sb_printf(b, "%s{\"name\":\"%c\",\"students\":%d}", comma ? "," : "", 'A' + k - 1, in[k]);
+                    comma = 1;
+                }
+            sb_puts(b, "]}");
+        }
+    sb_printf(b, "],\"canUndo\":%s", r->sections_undo ? "true" : "false");
+}
+
+/* A program code and year in a body; empty or absent means every one. */
+static int get_class(const registry *r, const json_value *body, http_response *res, int *program, int *year)
+{
+    const char *code = json_get_str(body, "program");
+    *program = ANY;
+    *year = 0;
+    if (code && *code && (*program = registry_program(r, code)) < 0) {
+        http_error(res, 422, "program must be the code of a listed program");
+        return -1;
+    }
+    if (json_get(body, "year") && get_int(body, "year", 0, 4, year) != 0) {
+        http_error(res, 422, "year must be 1 to 4, or 0 for every year");
+        return -1;
+    }
+    return 0;
+}
+
+static void post_sections(app *a, const json_value *body, http_response *res)
+{
+    static const char *const methods[] = { "alphabetical", "random", "balanced" };
+    registry *r = &a->r;
+    const char *action = json_get_str(body, "action"), *how = json_get_str(body, "method");
+    int program, year, rc, groups = 0, draw = 0;
+    if (get_class(r, body, res, &program, &year) != 0)
+        return;
+    if (action && strcmp(action, "clear") == 0) {
+        rc = sections_clear(r, program, year);
+    } else if (action && strcmp(action, "undo") == 0) {
+        r->detail[0] = '\0';
+        rc = sections_undo(r);
+    } else if (action && strcmp(action, "make") == 0) {
+        int method = -1, count = 0, size = 0;
+        for (int i = 0; how && i < 3; i++)
+            if (strcmp(how, methods[i]) == 0)
+                method = i;
+        if (method < 0) {
+            http_error(res, 422, "method must be alphabetical, random or balanced");
+            return;
+        }
+        int by_count = get_int(body, "sections", 1, SECTIONS_MAX, &count) == 0;
+        if (by_count == (get_int(body, "size", 1, 1000, &size) == 0)) {
+            http_error(res, 422, "give either sections (1 to 26) or size (1 to 1000)");
+            return;
+        }
+        if (json_get(body, "draw") && get_int(body, "draw", 1, 999999, &draw) != 0) {
+            http_error(res, 422, "draw must be 1 to 999999");
+            return;
+        }
+        if (!draw) {
+            struct timespec t;
+            clock_gettime(CLOCK_REALTIME, &t);
+            draw = (int)(((unsigned long)t.tv_nsec / 1000 + (unsigned long)t.tv_sec * 7919) % 999999) + 1;
+        }
+        rc = sections_make(r, program, year, method, count, size, (uint32_t)draw, &groups);
+        if (method != SPLIT_RANDOM)
+            draw = 0;
+    } else {
+        http_error(res, 422, "action must be make, clear or undo");
+        return;
+    }
+    if (rc != R_OK) {
+        refuse(r, res, rc);
+        return;
+    }
+    get_sections(a, res);
+    sb_printf(&res->body, ",\"divided\":%d,\"draw\":%d}", groups, draw);
+}
+
+static void post_student_section(app *a, int s, const json_value *body, http_response *res)
+{
+    const char *v = json_get_str(body, "section");
+    int section = !v ? -1 : !*v ? 0 : *v >= 'A' && *v <= 'Z' && !v[1] ? *v - 'A' + 1 : -1;
+    int rc = sections_move(&a->r, s, section);
+    if (rc != R_OK)
+        refuse(&a->r, res, rc);
+    else
+        get_student(a, s, res, NULL);
+}
+
+/* Registers everybody a filter selects for one course. */
+static void post_register_all(app *a, const json_value *body, http_response *res)
+{
+    registry *r = &a->r;
+    const json_value *fv = json_get(body, "filter"), *dry = json_get(body, "dryRun");
+    int c = registry_course(r, json_get_str(body, "course"));
+    if (c < 0) {
+        http_error(res, 404, "unknown course");
+        return;
+    }
+    /* required, so that a misspelt request cannot register the whole college */
+    if (!fv || fv->type != J_OBJ || (dry && dry->type != J_BOOL)) {
+        http_error(res, 422, "give a filter object ({} selects every student) and, optionally, dryRun");
+        return;
+    }
+    roster_filter f;
+    roster_filter_init(&f);
+    for (int i = 0; i < fv->len; i++) {
+        int known = 0;
+        for (size_t k = 0; k < FILTER_KEYS; k++)
+            known |= strcmp(fv->keys[i], filter_keys[k]) == 0;
+        if (!known) {
+            http_error(res, 422, "unknown filter");
+            return;
+        }
+        if (fv->items[i]->type != J_STR || roster_filter_set(r, &f, fv->keys[i], fv->items[i]->str) != 0) {
+            filter_error(res, fv->keys[i]);
+            return;
+        }
+    }
+    int *who = malloc((size_t)(r->ns ? r->ns : 1) * sizeof *who);
+    int n = who ? roster_select(r, &f, who) : -1;
+    if (n < 0) {
+        free(who);
+        http_error(res, 500, "out of memory");
+        return;
+    }
+    bulk_result out;
+    roster_register(r, who, n, c, dry && dry->boolean, &out);
+    free(who);
+    sbuf *b = &res->body;
+    res->status = 200;
+    sb_printf(b, "{\"matched\":%d,\"enrolled\":%d,\"waitlisted\":%d,\"refused\":%d,\"reasons\":[", n, out.enrolled,
+              out.waitlisted, out.refused);
+    for (int i = 0, first = 1; i <= R_NOMEM; i++) {
+        if (!out.reasons[i])
+            continue;
+        sb_puts(b, first ? "{\"reason\":" : ",{\"reason\":");
+        first = 0;
+        json_str(b, reason_key(i));
+        sb_puts(b, ",\"message\":");
+        json_str(b, registry_strerror(i));
+        sb_printf(b, ",\"students\":%d}", out.reasons[i]);
+    }
+    sb_puts(b, "]}");
+}
+
+static void post_import(app *a, const json_value *body, http_response *res)
+{
+    static import_result out;
+    const char *csv = json_get_str(body, "csv");
+    const json_value *dry = json_get(body, "dryRun");
+    if (!csv || (dry && dry->type != J_BOOL)) {
+        http_error(res, 422, "give the text of a CSV file as csv and, optionally, dryRun");
+        return;
+    }
+    int rc = import_students(&a->r, csv, dry && dry->boolean, &out);
+    if (rc != R_OK) {
+        refuse(&a->r, res, rc);
+        return;
+    }
+    sbuf *b = &res->body;
+    res->status = 200;
+    sb_printf(b, "{\"rows\":%d,\"added\":%d,\"failed\":%d,\"errors\":[", out.rows, out.added, out.failed);
+    for (int i = 0; i < out.failed && i < IMPORT_ERRORS_MAX; i++) {
+        sb_printf(b, "%s{\"line\":%d,\"name\":", i ? "," : "", out.errors[i].line);
+        json_str(b, out.errors[i].name);
+        sb_puts(b, ",\"message\":");
+        json_str(b, out.errors[i].why);
+        sb_putc(b, '}');
+    }
+    sb_puts(b, "]}");
+}
+
+/* How many students somebody should look at, by the filters that list them. */
+static void get_attention(app *a, http_response *res)
+{
+    const registry *r = &a->r;
+    int waiting = 0, idle = 0, backlog = 0, unsectioned = 0;
+    for (int s = 0; s < r->ns; s++) {
+        if (!r->s[s].active)
+            continue;
+        int w = roster_waiting(r, s);
+        waiting += w > 0;
+        idle += !w && !r->s[s].courses.len;
+        backlog += roster_backlog(r, s) > 0;
+        unsectioned += !r->s[s].section;
+    }
+    res->status = 200;
+    sb_printf(&res->body, "{\"waiting\":%d,\"idle\":%d,\"backlog\":%d,\"unsectioned\":%d}", waiting, idle, backlog,
+              unsectioned);
+}
+
+/* /api/export/<file>: a dated download. The files about students take the
+ * filters of /api/students and say in their name what was chosen. */
+static void get_export(app *a, const http_request *req, const char *file, http_response *res)
 {
     static const struct {
         const char *file, *name, *ext, *type;
         void (*write)(sbuf *, const registry *);
+        void (*write_who)(sbuf *, const registry *, const int *, int);
     } kinds[] = {
-        { "students.csv", "students", "csv", "text/csv; charset=utf-8", export_students_csv },
-        { "courses.csv", "courses", "csv", "text/csv; charset=utf-8", export_courses_csv },
-        { "registrations.csv", "registrations", "csv", "text/csv; charset=utf-8", export_registrations_csv },
-        { "courseflow.json", "all", "json", "application/json", export_json },
+        { "students.csv", "students", "csv", "text/csv; charset=utf-8", NULL, export_students_csv },
+        { "sections.csv", "sections", "csv", "text/csv; charset=utf-8", NULL, export_sections_csv },
+        { "registrations.csv", "registrations", "csv", "text/csv; charset=utf-8", NULL, export_registrations_csv },
+        { "courses.csv", "courses", "csv", "text/csv; charset=utf-8", export_courses_csv, NULL },
+        { "courseflow.json", "all", "json", "application/json", export_json, NULL },
     };
+    const registry *r = &a->r;
     for (size_t i = 0; i < sizeof kinds / sizeof kinds[0]; i++) {
         if (strcmp(file, kinds[i].file) != 0)
             continue;
-        char day[16] = "today";
+        char day[16] = "today", scope[48] = "";
         time_t now = time(NULL);
         struct tm *tm = localtime(&now);
         if (tm)
             strftime(day, sizeof day, "%Y-%m-%d", tm);
-        kinds[i].write(&res->body, &a->r);
+        if (kinds[i].write_who) {
+            roster_filter f;
+            int *who, n;
+            if (select_by_query(r, req->query, &f, &who, &n, res) != 0)
+                return;
+            kinds[i].write_who(&res->body, r, who, n);
+            free(who);
+            char year[8] = "", section[12] = "";
+            if (f.year)
+                snprintf(year, sizeof year, "-year%d", f.year);
+            if (f.section > 0)
+                snprintf(section, sizeof section, "-%c", 'A' + f.section - 1);
+            snprintf(scope, sizeof scope, "%s%s%s%s%s%s", f.program >= 0 ? "-" : "",
+                     f.program >= 0 ? r->p[f.program].code : "", year, section, f.course >= 0 ? "-" : "",
+                     f.course >= 0 ? r->c[f.course].code : "");
+        } else {
+            kinds[i].write(&res->body, r);
+        }
         res->status = 200;
         res->content_type = kinds[i].type;
-        snprintf(res->filename, sizeof res->filename, "courseflow-%s-%s.%s", kinds[i].name, day, kinds[i].ext);
+        snprintf(res->filename, sizeof res->filename, "courseflow-%s%s-%s.%s", kinds[i].name, scope, day, kinds[i].ext);
         return;
     }
     http_error(res, 404, "no such export");
 }
 
-/* /api/students/<id> (GET), /api/students/<id>/{remove,completed,plan} (POST) */
+/* /api/students/<id> (GET), /api/students/<id>/{remove,completed,plan,section} (POST) */
 static void student_route(app *a, const http_request *req, const char *rest, http_response *res)
 {
     char id[24];
@@ -918,7 +1187,8 @@ static void student_route(app *a, const http_request *req, const char *rest, htt
     const char *action = slash ? slash + 1 : "";
     int post = strcmp(req->method, "POST") == 0;
     if (n == 0 || n >= sizeof id || (*action && strcmp(action, "remove") != 0 &&
-                                     strcmp(action, "completed") != 0 && strcmp(action, "plan") != 0)) {
+                                     strcmp(action, "completed") != 0 && strcmp(action, "plan") != 0 &&
+                                     strcmp(action, "section") != 0)) {
         http_error(res, 404, "not found");
         return;
     }
@@ -949,6 +1219,8 @@ static void student_route(app *a, const http_request *req, const char *rest, htt
         return;
     if (strcmp(action, "completed") == 0)
         post_completed(a, s, body, res);
+    else if (strcmp(action, "section") == 0)
+        post_student_section(a, s, body, res);
     else
         post_plan(a, s, body, res);
     json_free(body);
@@ -1011,7 +1283,7 @@ static void handle_api(void *ctx, const http_request *req, http_response *res)
     }
     if (strncmp(p, "/api/export/", 12) == 0) {
         if (get)
-            get_export(a, p + 12, res);
+            get_export(a, req, p + 12, res);
         else
             http_error(res, 405, "method not allowed");
         return;
@@ -1024,22 +1296,25 @@ static void handle_api(void *ctx, const http_request *req, http_response *res)
         student_route(a, req, p + 14, res);
         return;
     }
-    /* these two paths list on GET and create on POST */
-    if (post && (strcmp(p, "/api/students") == 0 || strcmp(p, "/api/courses") == 0)) {
+    /* these paths list on GET and change on POST */
+    if (post && (strcmp(p, "/api/students") == 0 || strcmp(p, "/api/courses") == 0 || strcmp(p, "/api/sections") == 0)) {
         json_value *body = body_object(req, res);
         if (!body)
             return;
         if (strcmp(p, "/api/students") == 0)
             post_student(a, body, res);
+        else if (strcmp(p, "/api/sections") == 0)
+            post_sections(a, body, res);
         else
             post_course(a, body, res);
         json_free(body);
         return;
     }
     static const char *const gets[] = { "/api/health", "/api/courses", "/api/students", "/api/graph",
-                                        "/api/log", "/api/benchmark", "/api/summary", "/api/programs" };
+                                        "/api/log", "/api/benchmark", "/api/summary", "/api/programs",
+                                        "/api/sections", "/api/attention" };
     static const char *const posts[] = { "/api/register", "/api/check", "/api/drop", "/api/prereqs",
-                                         "/api/undo", "/api/reset" };
+                                         "/api/undo", "/api/reset", "/api/register-all", "/api/import" };
     int is_get = 0, is_post = 0;
     for (size_t i = 0; i < sizeof gets / sizeof gets[0]; i++)
         is_get |= strcmp(p, gets[i]) == 0;
@@ -1058,6 +1333,11 @@ static void handle_api(void *ctx, const http_request *req, http_response *res)
         sb_puts(&res->body, "{\"ok\":true}");
     } else if (strcmp(p, "/api/summary") == 0) {
         get_summary(a, res);
+    } else if (strcmp(p, "/api/sections") == 0) {
+        get_sections(a, res);
+        sb_putc(&res->body, '}');
+    } else if (strcmp(p, "/api/attention") == 0) {
+        get_attention(a, res);
     } else if (strcmp(p, "/api/programs") == 0) {
         get_programs(a, res);
     } else if (strcmp(p, "/api/courses") == 0) {
@@ -1095,6 +1375,10 @@ static void handle_api(void *ctx, const http_request *req, http_response *res)
             post_register(a, body, res, 1);
         else if (strcmp(p, "/api/drop") == 0)
             post_drop(a, body, res);
+        else if (strcmp(p, "/api/register-all") == 0)
+            post_register_all(a, body, res);
+        else if (strcmp(p, "/api/import") == 0)
+            post_import(a, body, res);
         else
             post_prereq(a, body, res);
         json_free(body);

@@ -29,7 +29,7 @@ typedef struct {
     int status;
     const char *content_type;
     sbuf body;
-    char filename[64];         /* set to send the body as a download */
+    char filename[96];         /* set to send the body as a download */
 } http_response;
 
 typedef void (*http_handler)(void *ctx, const http_request *req, http_response *res);

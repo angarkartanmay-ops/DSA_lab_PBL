@@ -360,7 +360,7 @@ static int send_all(int fd, const char *p, size_t n)
 
 static void send_response(int fd, const http_response *res, int head_only)
 {
-    char head[1024], download[128] = "";
+    char head[1024], download[160] = "";
     if (res->filename[0])
         snprintf(download, sizeof download, "Content-Disposition: attachment; filename=\"%s\"\r\n", res->filename);
     int n = snprintf(head, sizeof head,

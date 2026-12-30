@@ -30,8 +30,32 @@ CS22 is a separate program so that the two schemes never mix. Semesters V and VI
 and the second year of the other nine programs are not included.
 
 The page opens on an overview that charts every seat in every course. Any time,
-"Export data" downloads the students, courses or registrations as CSV, or
-everything as JSON, and prints one student's semester plan.
+"Export data" downloads the students, class lists, courses or registrations as
+CSV, or everything as JSON, and prints one student's semester plan.
+
+## Working with many students
+
+- **Filters** on Students: branch, year, section, course (taking it, waiting,
+  passed, or able to register now) and status (on a waitlist, no course yet,
+  courses left from earlier semesters), combined with the search and a sort
+  order. The list on screen can be exported or registered for a course.
+- **Sections**: divides a branch and year, or every class at once, into a number
+  of sections or by the most students per section. *Alphabetical* puts the first
+  names in A; *random* shuffles, and gives a draw number that repeats the same
+  shuffle for the same students; *balanced* gives every section a similar mix of credits passed. Sizes
+  differ by at most one. Students can be moved by hand, the last change can be
+  undone, and attendance sheets print one section to a page.
+- **Import** adds students from a CSV file or rows pasted from a spreadsheet. A
+  preview names every row that would be skipped and why. The students file
+  from "Export data" can be read back: records and sections return, but
+  registrations, waitlists and plans do not.
+- **Register together** puts a section, a filtered list or everyone eligible into
+  a course, after a preview of who gets a seat, who waits and who cannot.
+- **Needs attention** on Overview counts students who are waiting, without a
+  course, behind or in no section, and offers the seats that clear a waitlist.
+
+All data is in memory: restarting the server or "Reset all data" loads the
+catalog file again, so export what should be kept.
 
 Plain C11 with only the C and POSIX standard libraries. The page is HTML, CSS
 and JavaScript with no build step and nothing loaded from the network; its one
@@ -55,7 +79,7 @@ Leak check on macOS: `leaks --atExit -- ./build/tests`.
 Two scripts check the HTTP API against a running server, each with its own test
 catalog. `api_test.sh` covers every endpoint, malformed requests, path
 traversal, cross-site requests and the exports; `api_programs_test.sh` covers
-programs, semesters and electives.
+programs, semesters, electives, filters, sections and import.
 
 ```
 ./build/courseflow --port 8151 --data tests/data/department.txt   # then
@@ -73,6 +97,9 @@ bash tests/api_programs_test.sh http://127.0.0.1:8152
 | Prerequisites, semester plans, cycle check | directed acyclic graph; Kahn's algorithm with a queue; depth-first search with a stack |
 | Waitlists, seniority first | indexed binary heap per course (key = year rank, then request order) |
 | Student and course lookup by id | hash tables |
+| Sorted lists, alphabetical sections | merge sort, bottom-up and stable |
+| Random sections | Fisher-Yates shuffle with a seed |
+| Balanced sections | sort by credits passed, then deal A to C and back C to A |
 | A student's courses this term | singly linked list (insert, delete, traverse) |
 | Undo of curriculum edits | stack |
 | Activity log | linked list, last 300 entries |
@@ -115,7 +142,7 @@ guarantee the fewest possible terms.
 | `X` | course, semester, L, T, P credits |
 | `R` | program, semester, row number, row title, options separated by commas (one: compulsory) |
 | `P` | course, prerequisite |
-| `S` | student id, name, year (1-4), passed courses separated by commas, program |
+| `S` | student id, name, year (1-4), passed courses separated by commas, program, section (optional letter) |
 | `E` | student id, course: a registration request applied at load |
 
 ## API
@@ -129,9 +156,15 @@ registration errors also carry `reason`, `missing` and `clash`.
 | GET | `/api/courses/{code}` | | course, what it opens, all prerequisites, roster, waitlist |
 | POST | `/api/courses/{code}/capacity` | `{"capacity":6}` | seats set; waitlist promoted |
 | GET | `/api/programs` | | programs with their semester tables |
-| GET | `/api/students?q=` | | students with credits and waitlist counts |
+| GET | `/api/students?q=&program=CS&year=1&section=A&course=CS233AI&with=enrolled&status=idle&sort=name` | | students with credits, section and waitlist counts. `section`: a letter or `none`; `with`: `enrolled`, `waiting`, `passed`, `eligible`; `status`: `waiting`, `idle`, `backlog`; `sort`: `name`, `id`, `credits`, `passed` |
 | GET | `/api/students/{id}` | | record, courses this term, waitlist positions, plan, progress, eligible courses |
 | POST | `/api/students` | `{"name":"..","year":1,"program":"CS","id":"optional","completed":["MA211TC"]}` | 201 with the profile |
+| POST | `/api/students/{id}/section` | `{"section":"B"}`, `""` for none | profile |
+| GET | `/api/sections` | | every branch and year with its sections, `canUndo` |
+| POST | `/api/sections` | `{"action":"make","program":"CS","year":1,"method":"alphabetical","sections":3}`; `method` may be `random` (optional `draw`) or `balanced`, `size` may replace `sections`; also `clear` and `undo` | the same, with the draw number |
+| POST | `/api/import` | `{"csv":"name,program,year\n..","dryRun":true}` | rows added, and why others were skipped |
+| POST | `/api/register-all` | `{"course":"CS233AI","filter":{"program":"CS","section":"A"},"dryRun":true}` | how many got a seat, wait or were refused, by reason |
+| GET | `/api/attention` | | how many students wait, have no course, have a backlog or no section |
 | POST | `/api/students/{id}/remove` | | student removed; seats go to waitlists |
 | POST | `/api/students/{id}/completed` | `{"course":"MA211TC","passed":true}` | profile |
 | POST | `/api/students/{id}/plan` | `{"action":"place","course":"CS233AI","term":2}`; also `remove`, `clear`, or `auto` with `maxCredits` | profile |
@@ -146,9 +179,10 @@ registration errors also carry `reason`, `missing` and `clash`.
 | GET | `/api/log` | | recent activity, newest first |
 | POST | `/api/reset` | | reloads the catalog file |
 | GET | `/api/benchmark?max=8000` | | tree and search timings; `max` is 4000, 8000 or 16000 |
-| GET | `/api/export/students.csv` | | download: one row per student |
-| GET | `/api/export/courses.csv` | | download: the catalog with seats and prerequisites |
+| GET | `/api/export/students.csv` | | download: one row per student; takes the filters of `/api/students`, as the next two do |
+| GET | `/api/export/sections.csv` | | download: class lists with roll numbers |
 | GET | `/api/export/registrations.csv` | | download: one row per student and course |
+| GET | `/api/export/courses.csv` | | download: the catalog with seats and prerequisites |
 | GET | `/api/export/courseflow.json` | | download: courses, students and activity log |
 
 The server handles one request at a time, listens on 127.0.0.1, limits headers
@@ -166,7 +200,7 @@ read.
 ## Layout
 
 ```
-src/     hash, heap, list, queue, stack, tree (AVL/BST), trie, graph, registry, plan, bench, json, http, export, main
+src/     hash, heap, list, queue, stack, tree (AVL/BST), trie, graph, sort, registry, roster, import, plan, bench, json, http, export, main
 tests/   unit tests, fixtures, api_test.sh, api_programs_test.sh
 tools/   extract_syllabus.py: builds web/syllabus.json from the text of the books
 data/    catalog.txt

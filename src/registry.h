@@ -90,6 +90,8 @@ typedef struct {
     unsigned char *plan;    /* plan[c]: future term 1..MAX_TERMS, 0 if not planned */
     list courses;           /* enrolled course indices + 1, in order added */
     int credits;
+    int section;            /* 1 is A, 2 is B, ...; 0: not in a section */
+    int old_section;        /* before the last change, for sections_undo */
 } student;
 
 typedef struct {
@@ -122,6 +124,8 @@ typedef struct {
     int nedits, cap_edits;
     list log;
     long log_seq, wait_seq;
+    int quiet;                                /* above 0: registry_log does nothing */
+    int sections_undo;                        /* old_section of every student is usable */
     char detail[200];                         /* explains the last refusal, if set */
 } registry;
 
@@ -180,6 +184,8 @@ int registry_program_credits(const registry *r, int p, int semester);   /* 0: al
  * prerequisite of a passed course must be passed too. */
 int registry_add_student(registry *r, const char *id, const char *name, int year, int program,
                          const int *passed, int npassed, int *out);
+/* Takes back the student added last, who must not have registered yet. */
+void registry_pop_student(registry *r);
 /* Releases every seat and waitlist place (seats go to the waitlist). */
 int registry_remove_student(registry *r, int s, int *promoted);
 int registry_set_passed(registry *r, int s, int c, int passed);
