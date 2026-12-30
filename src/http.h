@@ -41,6 +41,7 @@ long http_parse(const char *buf, size_t len, http_request *req);
 /* 0 for requests a browser is making on behalf of another site: any Origin
  * that is not this server, and, when listening on the loopback address, a
  * Host name that is not this machine (DNS rebinding). */
+void http_set_public_host(const char *name);
 int http_trusted(const http_request *req, int loopback);
 
 /* Maps a URL path to a relative file under the web root. Rejects traversal,

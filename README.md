@@ -7,7 +7,7 @@ prerequisites, timetable clashes and a 22-credit limit, keeps seniority-first
 waitlists that fill automatically when a seat frees up, plans each student's
 remaining semesters from the prerequisite graph, and lets the department edit
 that graph without ever creating a cycle. A single C program does all of it
-and serves the page at `http://localhost:8110`.
+and serves the page at `http://localhost:8110`: a short landing page that links straight to the app (`/app.html`).
 
 The page opens on an overview that charts every seat in every course. Any time,
 "Export data" downloads the students, courses or registrations as CSV, or
@@ -133,5 +133,5 @@ read.
 src/     hash, heap, list, queue, stack, tree (AVL/BST), trie, graph, registry, plan, bench, json, http, export, main
 tests/   unit tests, fixtures, api_test.sh
 data/    catalog.txt
-web/     index.html, style.css, app.js, motion.js, favicon.svg, fonts/
+web/     index.html (landing page), app.html, style.css, landing.css, app.js, motion.js, theme.js, favicon.svg, fonts/
 ```

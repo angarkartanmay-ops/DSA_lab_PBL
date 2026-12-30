@@ -39,6 +39,14 @@ static void test_trust(void)
     CHECK(trusted(POST_FROM("http://evil.example"), 1) == 0);
     CHECK(trusted(POST_FROM("http://127.0.0.1:9999"), 1) == 0);
     CHECK(trusted(POST_FROM("null"), 1) == 0);
+    CHECK(trusted(POST_FROM("https://127.0.0.1:8110"), 1) == 1);      /* behind an HTTPS proxy */
+    CHECK(trusted(POST_FROM("https://evil.example"), 1) == 0);
+    http_set_public_host("demo.example.app");
+    CHECK(trusted("POST /api/reset HTTP/1.1\r\nHost: demo.example.app\r\nOrigin: https://demo.example.app\r\n\r\n", 0) == 1);
+    CHECK(trusted("POST /api/reset HTTP/1.1\r\nHost: demo.example.app\r\nOrigin: https://evil.example\r\n\r\n", 0) == 0);
+    CHECK(trusted("GET /api/x HTTP/1.1\r\nHost: evil.example\r\n\r\n", 0) == 0);   /* DNS rebinding */
+    CHECK(trusted("GET /api/x HTTP/1.1\r\nHost: localhost:8110\r\n\r\n", 0) == 1);
+    http_set_public_host(NULL);
 }
 
 void test_http(void)

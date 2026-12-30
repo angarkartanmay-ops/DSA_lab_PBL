@@ -2,350 +2,225 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>CourseFlow</title>
-<meta name="description" content="Course registration and semester planning for a B.Tech Computer Science department.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#14213a">
+<title>CourseFlow · Course registration and semester planning</title>
+<meta name="description" content="Course registration and semester planning for a B.Tech Computer Science department, written in C11 on classic data structures.">
 <link rel="icon" href="favicon.svg" type="image/svg+xml">
 <link rel="preload" href="fonts/anek-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="style.css">
-<script>
-  try {
-    var t = localStorage.getItem('courseflow-theme');
-    if (t !== 'light' && t !== 'dark')
-      t = matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
-    document.documentElement.dataset.theme = t;
-  } catch (e) {
-    document.documentElement.dataset.theme = 'light';
-  }
-</script>
+<link rel="stylesheet" href="landing.css">
+<script src="theme.js"></script>
+<script src="landing.js" defer></script>
 </head>
-<body>
-<svg width="0" height="0" style="position:absolute" aria-hidden="true">
-  <symbol id="i-overview" viewBox="0 0 20 20"><path d="M3.5 3.5h5.5v7H3.5zM11 3.5h5.5v4H11zM11 9.5h5.5v7H11zM3.5 12.5H9v4H3.5z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
-  <symbol id="i-students" viewBox="0 0 20 20"><circle cx="10" cy="6.8" r="3.3" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.8 16.8c.6-3.2 3.1-4.9 6.2-4.9s5.6 1.7 6.2 4.9" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
-  <symbol id="i-catalog" viewBox="0 0 20 20"><path d="M4 4.5a1.8 1.8 0 0 1 1.8-1.8H16v11.6H5.8A1.8 1.8 0 0 0 4 16.1zM4 16.1a1.8 1.8 0 0 0 1.8 1.8H16v-3.6M7.5 6.5h5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-graph" viewBox="0 0 20 20"><path d="M3 3.5h5v4H3zM12 8h5v4h-5zM3 12.5h5v4H3zM8 5.5c3 0 1 4.5 4 4.5M8 14.5c3 0 1-4.5 4-4.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
-  <symbol id="i-bench" viewBox="0 0 20 20"><path d="M3.5 3v14h13.5M6.5 13l3-4 2.5 2.5 4-5.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-export" viewBox="0 0 20 20"><path d="M10 3v9.5M6.2 9l3.8 3.8L13.8 9M3.5 13.5v2.2c0 .7.6 1.3 1.3 1.3h10.4c.7 0 1.3-.6 1.3-1.3v-2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-print" viewBox="0 0 20 20"><path d="M6 7V3h8v4M6 14H3.5V7h13v7H14M6 11.5h8V17H6z" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"/></symbol>
-  <symbol id="i-sun" viewBox="0 0 16 16"><circle cx="8" cy="8" r="3" fill="none" stroke="currentColor" stroke-width="1.4"/><path d="M8 1.5v1.6M8 12.9v1.6M1.5 8h1.6M12.9 8h1.6M3.4 3.4l1.1 1.1M11.5 11.5l1.1 1.1M3.4 12.6l1.1-1.1M11.5 4.5l1.1-1.1" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"/></symbol>
-  <symbol id="i-moon" viewBox="0 0 16 16"><path d="M13 9.6A5.5 5.5 0 0 1 6.4 3a5.5 5.5 0 1 0 6.6 6.6z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/></symbol>
-  <symbol id="i-keys" viewBox="0 0 16 16"><rect x="1.5" y="4" width="13" height="8" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.3"/><path d="M4 6.5h1M7.5 6.5h1M11 6.5h1M5 9.5h6" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></symbol>
-  <symbol id="i-reset" viewBox="0 0 16 16"><path d="M3 8a5 5 0 1 0 1.5-3.6M3 2.5v2.5h2.5" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-plus" viewBox="0 0 16 16"><path d="M8 3v10M3 8h10" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></symbol>
-  <symbol id="i-search" viewBox="0 0 16 16"><circle cx="7" cy="7" r="4.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M10.5 10.5L14 14" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
-  <symbol id="i-undo" viewBox="0 0 16 16"><path d="M5 4L2 7l3 3M2.5 7H10a3.5 3.5 0 0 1 0 7H7" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></symbol>
-  <symbol id="i-alert" viewBox="0 0 16 16"><path d="M8 2l6.5 11.5h-13z" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"/><path d="M8 6.5v3M8 11.5v.2" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></symbol>
-</svg>
+<body class="landing">
+<div class="lp-progress" aria-hidden="true"><span></span></div>
+<a class="skip" href="#top">Skip to content</a>
 
-<a class="skip" href="#main">Skip to content</a>
-
-<div class="app">
-  <header class="side">
-    <div class="brand"><svg width="30" height="30" viewBox="0 0 32 32" aria-hidden="true"><path class="brand-line" d="M11 10.5C18 10.5 14 21.5 21 21.5" fill="none" stroke="#f4cf57" stroke-width="2.4" pathLength="1"/><rect x="3" y="6.5" width="10.5" height="8" rx="2" fill="#f1f5ee"/><rect x="18.5" y="17.5" width="10.5" height="8" rx="2" fill="#f1f5ee"/></svg><span>CourseFlow</span></div>
-    <nav class="views" aria-label="Main">
-      <button data-view="overview" aria-current="page" title="Overview (1)"><svg width="20" height="20" aria-hidden="true"><use href="#i-overview"/></svg><span>Overview</span></button>
-      <button data-view="students" title="Students (2)"><svg width="20" height="20" aria-hidden="true"><use href="#i-students"/></svg><span>Students</span></button>
-      <button data-view="catalog" title="Catalog (3)"><svg width="20" height="20" aria-hidden="true"><use href="#i-catalog"/></svg><span>Catalog</span></button>
-      <button data-view="graph" title="Curriculum (4)"><svg width="20" height="20" aria-hidden="true"><use href="#i-graph"/></svg><span>Curriculum</span></button>
-      <button data-view="bench" title="Benchmark (5)"><svg width="20" height="20" aria-hidden="true"><use href="#i-bench"/></svg><span>Benchmark</span></button>
+<header class="lp-bar">
+  <div class="lp-wrap lp-bar-inner">
+    <a class="lp-brand" href="./"><svg width="28" height="28" viewBox="0 0 32 32" aria-hidden="true"><path d="M11 10.5C18 10.5 14 21.5 21 21.5" fill="none" stroke="#8fb4ff" stroke-width="2.4"/><rect x="3" y="6.5" width="10.5" height="8" rx="2" fill="#eef2f8"/><rect x="18.5" y="17.5" width="10.5" height="8" rx="2" fill="#eef2f8"/></svg><span>CourseFlow</span></a>
+    <nav class="lp-links" aria-label="Page">
+      <a href="#features">Features</a>
+      <a href="#pathway">Pathway</a>
+      <a href="#inside">Data structures</a>
+      <a href="#built">How it is built</a>
     </nav>
-    <div class="side-foot">
-      <button class="side-export" data-export title="Export data (E)"><svg width="18" height="18" aria-hidden="true"><use href="#i-export"/></svg><span>Export data</span></button>
-      <div class="tools">
-        <button id="btn-theme" aria-label="Switch theme" title="Switch theme (T)"><svg width="18" height="18"><use href="#i-moon" id="theme-icon"/></svg></button>
-        <button id="btn-help" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)"><svg width="18" height="18"><use href="#i-keys"/></svg></button>
-        <button id="btn-reset" data-needs-server aria-label="Reset all data" title="Reset all data"><svg width="18" height="18"><use href="#i-reset"/></svg></button>
-      </div>
-      <div class="conn" id="conn" role="status"><span class="conn-dot"></span><span id="conn-text">Connecting</span></div>
-    </div>
-  </header>
-
-  <div class="content">
-    <div class="banner" id="banner" role="alert" hidden>
-      <svg width="14" height="14" aria-hidden="true"><use href="#i-alert"/></svg>
-      <span>Server not responding. Retrying every 3 seconds; changes are paused.</span>
-    </div>
-    <main id="main" tabindex="-1">
-
-      <section class="view page" id="view-overview">
-        <div class="page-head">
-          <div>
-            <h1>Overview</h1>
-            <p class="lead" id="ov-lead">Loading the department.</p>
-          </div>
-        </div>
-        <div class="ov-grid">
-          <section class="on-board seatmap" aria-labelledby="seatmap-title">
-            <div class="seatmap-head">
-              <h2 id="seatmap-title">Seat chart</h2>
-              <div class="seat-key"><span><i class="seat taken"></i>Taken</span><span><i class="seat"></i>Free</span><span><i class="seat wait"></i>Waiting</span></div>
-            </div>
-            <div id="seatmap"><div class="skeleton tall"></div></div>
-          </section>
-          <div class="ov-side">
-            <section class="panel" aria-labelledby="ov-waiting-title">
-              <h2 id="ov-waiting-title">Waiting for a seat</h2>
-              <div id="ov-waiting"><div class="skeleton"></div></div>
-            </section>
-            <section class="panel" aria-labelledby="ov-log-title">
-              <h2 id="ov-log-title">Recent activity</h2>
-              <div id="ov-log"><div class="skeleton"></div></div>
-            </section>
-          </div>
-        </div>
-      </section>
-
-      <section class="view split" id="view-students" hidden>
-        <aside class="list-col" aria-label="Students">
-          <div class="list-head">
-            <div class="head-row">
-              <h2>Students <span class="count" id="student-count">0</span></h2>
-              <button class="btn btn-primary btn-sm" id="btn-add-student" data-needs-server><svg width="12" height="12"><use href="#i-plus"/></svg>Add student</button>
-            </div>
-            <label class="search" for="student-q"><svg width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg>
-              <input id="student-q" aria-label="Search students" placeholder="Search name or ID" autocomplete="off" spellcheck="false"></label>
-          </div>
-          <div class="list-body" id="student-list"><div class="skeleton tall"></div></div>
-        </aside>
-
-        <div class="work">
-          <div class="no-student" id="no-student" hidden>
-            <h1>No student selected</h1>
-            <p>Add a student to build their record and plan their semesters.</p>
-            <button class="btn btn-primary" data-add-student data-needs-server>Add student</button>
-          </div>
-          <div class="work-inner" id="work" hidden>
-            <button class="btn back" data-back>All students</button>
-            <header class="student-head panel" id="profile-head"></header>
-            <div class="subtabs" role="tablist" aria-label="Student">
-              <button role="tab" id="tab-plan" data-stab="plan" aria-controls="stab-plan" aria-selected="true" tabindex="0">Semester plan</button>
-              <button role="tab" id="tab-register" data-stab="register" aria-controls="stab-register" aria-selected="false" tabindex="-1">This term</button>
-              <button role="tab" id="tab-record" data-stab="record" aria-controls="stab-record" aria-selected="false" tabindex="-1">Passed courses</button>
-              <button role="tab" id="tab-activity" data-stab="activity" aria-controls="stab-activity" aria-selected="false" tabindex="-1">Activity</button>
-            </div>
-
-            <div class="stab" id="stab-plan" role="tabpanel" aria-labelledby="tab-plan">
-              <div class="plan-bar">
-                <p class="plan-summary" id="plan-summary" aria-live="polite"></p>
-                <label class="field-inline" for="plan-max">Credits per term
-                  <input id="plan-max" name="maxCredits" type="number" min="6" max="22" value="18"></label>
-                <button class="btn btn-primary" id="btn-auto" data-needs-server>Plan all courses <kbd>A</kbd></button>
-                <button class="btn btn-quiet" id="btn-clear-plan" data-needs-server>Clear plan</button>
-              </div>
-              <div id="plan-issues" aria-live="polite"></div>
-              <div class="plan-area">
-                <div class="tray" id="pool" data-term="0"></div>
-                <div class="on-board" id="board" role="region" aria-label="Plan board" tabindex="0"></div>
-              </div>
-              <p class="hint">Lines join each course to the ones it needs. Point at a course to follow its chain.</p>
-            </div>
-
-            <div class="stab" id="stab-register" role="tabpanel" aria-labelledby="tab-register" hidden>
-              <div class="reg-grid">
-                <div class="panel">
-                  <h2>Register for a course</h2>
-                  <div class="reg-row">
-                    <div class="combo">
-                      <label class="search" for="reg-q"><svg width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg>
-                        <input id="reg-q" aria-label="Course to register for" placeholder="Code or title, such as algo" autocomplete="off" spellcheck="false"
-                          role="combobox" aria-expanded="false" aria-controls="reg-options" aria-autocomplete="list"></label>
-                      <ul class="options" id="reg-options" role="listbox" hidden></ul>
-                    </div>
-                    <button class="btn btn-primary" id="btn-register" data-needs-server disabled>Register</button>
-                  </div>
-                  <p class="preview" id="reg-preview" aria-live="polite">Pick a course to see whether this student can take it.</p>
-                  <h3>Can register now <span class="count" id="eligible-count">0</span></h3>
-                  <div class="chips" id="eligible"></div>
-                </div>
-                <div class="panel">
-                  <div class="panel-title"><h2>Weekly timetable</h2><span class="hint">Click a class to drop it</span></div>
-                  <div class="timetable" id="timetable"></div>
-                </div>
-              </div>
-              <div class="panel">
-                <div class="panel-title"><h2>Courses this term</h2><span class="hint" id="term-summary"></span></div>
-                <div id="enrolled-list"></div>
-              </div>
-            </div>
-
-            <div class="stab" id="stab-record" role="tabpanel" aria-labelledby="tab-record" hidden>
-              <p class="hint">Tick the courses this student has already passed. A course can be ticked only after its prerequisites.</p>
-              <div class="record" id="record"></div>
-              <div class="panel danger-zone">
-                <div><h2>Remove this student</h2><p class="hint">Their seats go to the waitlists. This cannot be undone.</p></div>
-                <button class="btn btn-quiet" id="btn-remove" data-needs-server>Remove student</button>
-              </div>
-            </div>
-
-            <div class="stab" id="stab-activity" role="tabpanel" aria-labelledby="tab-activity" hidden>
-              <div class="panel"><div id="log"></div></div>
-            </div>
-          </div>
-        </div>
-      </section>
-
-      <section class="view split wide-list" id="view-catalog" hidden>
-        <aside class="list-col" aria-label="Courses">
-          <div class="list-head">
-            <div class="head-row">
-              <h2>Courses</h2>
-              <button class="btn btn-primary btn-sm" id="btn-add-course" data-needs-server><svg width="12" height="12"><use href="#i-plus"/></svg>Add course</button>
-            </div>
-            <label class="search" for="course-q"><svg width="14" height="14" aria-hidden="true"><use href="#i-search"/></svg>
-              <input id="course-q" aria-label="Search courses" placeholder="Search any word or code" autocomplete="off" spellcheck="false"></label>
-            <div class="seg" role="group" aria-label="Department" id="dept-filter">
-              <button data-dept="" aria-pressed="true">All</button>
-            </div>
-            <div class="seg" role="group" aria-label="Level" id="year-filter">
-              <button data-year="" aria-pressed="true">Any</button><button data-year="1" aria-pressed="false">100</button><button data-year="2" aria-pressed="false">200</button><button data-year="3" aria-pressed="false">300</button><button data-year="4" aria-pressed="false">400</button>
-            </div>
-            <p class="hint" id="catalog-how"></p>
-          </div>
-          <div class="list-body" id="course-list"><div class="skeleton tall"></div></div>
-        </aside>
-        <div class="work"><div class="work-inner"><button class="btn back" data-back>All courses</button><div class="stab" id="course-detail"></div></div></div>
-      </section>
-
-      <section class="view page" id="view-graph" hidden>
-        <div class="page-head">
-          <div>
-            <h1>Curriculum</h1>
-            <p>Each column is one level of Kahn's topological sort: everything a course needs sits to its left. Select a course to open it in the catalog.</p>
-          </div>
-          <button class="btn" id="btn-undo" data-needs-server disabled><svg width="14" height="14"><use href="#i-undo"/></svg>Undo last change</button>
-        </div>
-        <div class="graph-note"><span id="graph-tip">Point at a course to follow its chain.</span><span><i class="lg"></i>Needed first</span><span><i class="lg lg-opens"></i>Opens next</span></div>
-        <div class="on-board graph" id="graph"></div>
-      </section>
-
-      <section class="view page" id="view-bench" hidden>
-        <div class="page-head">
-          <div>
-            <h1>Benchmark</h1>
-            <p>Keys go in sorted order, the worst case for a plain search tree. Prefix search runs 2,000 queries over n titles and reads every match.</p>
-          </div>
-          <div class="page-actions">
-            <label class="field-inline" for="bench-max">Up to
-              <select id="bench-max"><option value="4000">4,000 keys</option><option value="8000" selected>8,000 keys</option><option value="16000">16,000 keys</option></select></label>
-            <button class="btn btn-primary" id="btn-bench" data-needs-server>Run benchmark</button>
-          </div>
-        </div>
-        <p class="panel empty" id="bench-empty" aria-live="polite">No results yet. Choose a size and run the benchmark.</p>
-        <div class="results" id="bench-results" hidden>
-          <dl class="findings" id="bench-findings"></dl>
-          <div class="charts">
-            <figure class="panel"><figcaption><h2>Tree height</h2><span class="hint">Levels against keys, log scales</span></figcaption><div class="chart" id="chart-height"></div></figure>
-            <figure class="panel"><figcaption><h2>Time</h2><span class="hint">Milliseconds against n, log scales</span></figcaption><div class="chart" id="chart-time"></div></figure>
-          </div>
-          <div class="panel table-scroll" id="bench-table"></div>
-        </div>
-      </section>
-    </main>
+    <a class="btn btn-primary btn-sm" href="app.html">Open the app</a>
   </div>
-</div>
+</header>
 
-<dialog class="wide" id="student-modal" closedby="any" aria-labelledby="sm-title">
-  <form class="modal-body" id="student-form" novalidate>
-    <h2 id="sm-title">Add student</h2>
-    <div class="row2">
-      <label class="field" for="sf-name">Full name <input id="sf-name" maxlength="47" autocomplete="off"></label>
-      <label class="field" for="sf-id">Student ID <input id="sf-id" maxlength="15" placeholder="Assigned automatically" autocomplete="off" spellcheck="false"></label>
-    </div>
-    <div class="field"><span id="sf-year-label">Year of study</span>
-      <div class="seg" role="group" aria-labelledby="sf-year-label" id="sf-year">
-        <button type="button" data-y="1" aria-pressed="true">Year 1</button><button type="button" data-y="2" aria-pressed="false">Year 2</button><button type="button" data-y="3" aria-pressed="false">Year 3</button><button type="button" data-y="4" aria-pressed="false">Year 4</button>
+<main id="top">
+  <section class="lp-hero">
+    <div class="lp-wrap lp-hero-grid">
+      <div class="lp-hero-text">
+        <p class="lp-kicker">Data Structures lab project</p>
+        <h1>Course registration and semester planning for a CS department</h1>
+        <p class="lp-lead">Register students, keep fair waitlists and plan every remaining semester on a board that refuses impossible moves. One C program serves all of it.</p>
+        <div class="lp-cta">
+          <a class="btn btn-primary" href="app.html">Open CourseFlow</a>
+          <a class="btn" href="#features">See what it does</a>
+        </div>
+      </div>
+      <div class="on-board lp-board" aria-hidden="true">
+        <div class="lp-board-cols">
+          <div class="lp-col">
+            <p class="lp-col-head">This term <span>11 of 22</span></p>
+            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS101</span><span>4 credits</span></div><div class="slip-title">Programming Fundamentals</div></div>
+            <div class="slip d-MA"><div class="slip-top"><span class="tag">MA101</span><span>4 credits</span></div><div class="slip-title">Calculus I</div></div>
+          </div>
+          <div class="lp-col">
+            <p class="lp-col-head">Next term <span>17 of 22</span></p>
+            <div class="slip d-MA"><div class="slip-top"><span class="tag">MA102</span><span>3 credits</span></div><div class="slip-title">Discrete Mathematics</div></div>
+            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS203</span><span>3 credits</span></div><div class="slip-title">Computer Organization</div></div>
+          </div>
+          <div class="lp-col">
+            <p class="lp-col-head">Term 2 <span>13 of 22</span></p>
+            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS201</span><span>4 credits</span></div><div class="slip-title">Data Structures</div></div>
+            <div class="slip d-CS"><div class="slip-top"><span class="tag">CS304</span><span>3 credits</span></div><div class="slip-title">Computer Networks</div></div>
+          </div>
+        </div>
       </div>
     </div>
-    <div class="field">
-      <div class="head-row"><span>Courses already passed <span class="hint" id="sf-count"></span></span>
-        <span><button type="button" class="link" id="sf-typical">Tick the usual ones for this year</button><button type="button" class="link" id="sf-none">Clear</button></span></div>
-      <div class="picker" id="sf-courses"></div>
-    </div>
-    <p class="form-error" id="sf-error" role="alert" hidden></p>
-    <div class="modal-foot">
-      <button type="button" class="btn btn-quiet" data-close>Cancel</button>
-      <button type="submit" class="btn btn-primary" data-needs-server>Add student</button>
-    </div>
-  </form>
-</dialog>
+  </section>
 
-<dialog class="wide" id="course-modal" closedby="any" aria-labelledby="cm-title">
-  <form class="modal-body" id="course-form" novalidate>
-    <h2 id="cm-title">Add course</h2>
-    <div class="row2 narrow-first">
-      <label class="field" for="cf-code">Code <input id="cf-code" maxlength="5" placeholder="CS408" autocomplete="off" spellcheck="false"></label>
-      <label class="field" for="cf-title">Title <input id="cf-title" maxlength="63" autocomplete="off"></label>
+  <section class="lp-section" id="features" aria-labelledby="features-title">
+    <div class="lp-wrap">
+      <h2 id="features-title">What it does</h2>
+      <ul class="lp-features">
+        <li><h3>Registration with rules</h3><p>Checks prerequisites, timetable clashes and the 22-credit limit before a seat is taken, and says why when it refuses.</p></li>
+        <li><h3>Seniority-first waitlists</h3><p>Full courses keep a waitlist ordered by year, then request time. A freed seat goes to the next student who can still take it.</p></li>
+        <li><h3>Semester planner</h3><p>Lays out the remaining courses across eight terms. Drag a course or use its menu, or let the planner build the whole plan.</p></li>
+        <li><h3>Curriculum editor</h3><p>Edit the prerequisite graph safely. An edit that would create a cycle is refused, and every change can be undone.</p></li>
+        <li><h3>Department overview</h3><p>One chart shows every seat in every course, who is waiting and what changed recently.</p></li>
+        <li><h3>Exports</h3><p>Download students, courses or registrations as CSV, everything as JSON, or print one student's plan.</p></li>
+      </ul>
     </div>
-    <div class="row4">
-      <label class="field" for="cf-credits">Credits <input id="cf-credits" type="number" min="1" max="8" value="3"></label>
-      <label class="field" for="cf-capacity">Seats <input id="cf-capacity" type="number" min="1" max="300" value="30"></label>
-      <label class="field" for="cf-start">Starts <select id="cf-start"></select></label>
-      <label class="field" for="cf-hours">Hours <select id="cf-hours"><option>1</option><option>2</option><option>3</option></select></label>
-    </div>
-    <div class="field"><span id="cf-days-label">Days</span>
-      <div class="seg multi" role="group" aria-labelledby="cf-days-label" id="cf-days">
-        <button type="button" data-d="M" aria-pressed="false">Mon</button><button type="button" data-d="T" aria-pressed="false">Tue</button><button type="button" data-d="W" aria-pressed="false">Wed</button><button type="button" data-d="R" aria-pressed="false">Thu</button><button type="button" data-d="F" aria-pressed="false">Fri</button>
+  </section>
+
+  <section class="lp-section pw" id="pathway" aria-labelledby="pathway-title">
+    <div class="lp-wrap">
+      <p class="lp-kicker">The pathway</p>
+      <h2 id="pathway-title">From a text file to a full registrar, in nine stages</h2>
+      <p class="lp-sub">Scroll to follow how CourseFlow fits together, one data structure at a time.</p>
+      <ol class="pw-track">
+        <li class="pw-line" aria-hidden="true"><span class="pw-fill"></span></li>
+        <li class="pw-stage" style="--i:1">
+          <span class="pw-node" aria-hidden="true">01</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 1</p>
+            <h3>Load the catalog</h3>
+            <p>Courses, prerequisites and students load from one text file. Codes go into an AVL tree, so the catalog always comes out sorted, and every word goes into a trie for search as you type.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>AVL tree</li><li>Trie</li><li>O(log n) lookup</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:2">
+          <span class="pw-node" aria-hidden="true">02</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 2</p>
+            <h3>Know every student</h3>
+            <p>Hash tables find any student or course in constant time. Each student's courses this term sit in a singly linked list that is cheap to add to and drop from.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Hash tables</li><li>Linked list</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:3">
+          <span class="pw-node" aria-hidden="true">03</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 3</p>
+            <h3>Register with confidence</h3>
+            <p>Every request passes six checks in order: the student and course exist, not already passed or enrolled, prerequisites done, no timetable clash, at most 22 credits. A refusal always says why.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Day bitmasks</li><li>Rule order</li><li>Clear reasons</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:4">
+          <span class="pw-node" aria-hidden="true">04</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 4</p>
+            <h3>Keep waitlists fair</h3>
+            <p>A full course keeps an indexed binary heap, seniority first, then request order. When a seat frees up the next student moves in, and anyone who can no longer take it is skipped and reported.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Indexed heap</li><li>Auto-promotion</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:5">
+          <span class="pw-node" aria-hidden="true">05</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 5</p>
+            <h3>Guard the curriculum</h3>
+            <p>Prerequisites form a directed acyclic graph. Kahn's algorithm sorts it into levels, depth-first search refuses any edit that would create a cycle, and a stack undoes the last change.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>DAG</li><li>Kahn's algorithm</li><li>DFS</li><li>Undo stack</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:6">
+          <span class="pw-node" aria-hidden="true">06</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 6</p>
+            <h3>Plan every semester</h3>
+            <p>The planner fills up to eight future terms under a credit limit. A heap of ready courses picks the longest dependent chain first, and the board refuses any move that breaks a rule.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Priority heap</li><li>Greedy planner</li><li>8 terms</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:7">
+          <span class="pw-node" aria-hidden="true">07</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 7</p>
+            <h3>Serve it from one C program</h3>
+            <p>A single-threaded HTTP server answers a JSON API and serves the page. It caps headers at 8 KB and bodies at 64 KB, drops silent clients and refuses cross-site requests.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>C11 + POSIX</li><li>JSON API</li><li>Origin checks</li><li>CSP</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:8">
+          <span class="pw-node" aria-hidden="true">08</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 8</p>
+            <h3>Make it a pleasure to use</h3>
+            <p>One set of design tokens drives light and dark themes. Every text colour passes WCAG AA, the planner works from the keyboard, and nothing loads from the network.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>Design tokens</li><li>WCAG AA</li><li>Keyboard first</li></ul>
+          </div>
+        </li>
+        <li class="pw-stage" style="--i:9">
+          <span class="pw-node" aria-hidden="true">09</span>
+          <div class="pw-card">
+            <p class="pw-step">Stage 9</p>
+            <h3>Prove it works</h3>
+            <p>515 unit checks cover every structure and rule, AddressSanitizer and UBSan runs catch memory errors, and an API script exercises all 111 cases end to end.</p>
+            <ul class="pw-chips" aria-label="Technical details"><li>515 unit checks</li><li>111 API checks</li><li>ASan + UBSan</li></ul>
+          </div>
+        </li>
+      </ol>
+      <div class="lp-stats" aria-label="CourseFlow in numbers">
+        <div><b>9</b><span>data structures</span></div>
+        <div><b>26</b><span>courses in the sample catalog</span></div>
+        <div><b>626</b><span>automated checks</span></div>
+        <div><b>0</b><span>outside libraries</span></div>
       </div>
     </div>
-    <div class="field"><span>Prerequisites</span><div class="picker short" id="cf-prereqs"></div></div>
-    <p class="form-error" id="cf-error" role="alert" hidden></p>
-    <div class="modal-foot">
-      <button type="button" class="btn btn-quiet" data-close>Cancel</button>
-      <button type="submit" class="btn btn-primary" data-needs-server>Add course</button>
+  </section>
+
+  <section class="lp-section lp-alt" id="inside" aria-labelledby="inside-title">
+    <div class="lp-wrap">
+      <h2 id="inside-title">The data structures inside</h2>
+      <p class="lp-sub">Each feature runs on a structure chosen for the job, written from scratch.</p>
+      <div class="table-scroll lp-table">
+        <table>
+          <caption class="sr">Which data structure each part of CourseFlow uses</caption>
+          <thead><tr><th scope="col">Need</th><th scope="col">Structure</th></tr></thead>
+          <tbody>
+            <tr><td>Catalog in code order, department ranges</td><td>AVL tree keyed by course code</td></tr>
+            <tr><td>Search as you type</td><td>Trie over every word of code and title</td></tr>
+            <tr><td>Prerequisites, plans, cycle check</td><td>Directed acyclic graph, Kahn's algorithm with a queue, depth-first search with a stack</td></tr>
+            <tr><td>Waitlists, seniority first</td><td>Indexed binary heap per course</td></tr>
+            <tr><td>Student and course lookup</td><td>Hash tables</td></tr>
+            <tr><td>A student's courses this term</td><td>Singly linked list</td></tr>
+            <tr><td>Undo of curriculum edits</td><td>Stack</td></tr>
+            <tr><td>Activity log</td><td>Linked list of the last 300 entries</td></tr>
+            <tr><td>Auto-planner</td><td>Heap of ready courses per term, longest dependent chain first</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <ul class="lp-notes">
+        <li><b>Curriculum view:</b> each column is one level of Kahn's topological sort, so everything a course needs sits to its left.</li>
+        <li><b>Catalog:</b> an in-order walk of the AVL tree returns codes already sorted; search uses trie prefixes.</li>
+        <li><b>Benchmark:</b> sorted keys, the worst case for a plain search tree, show the AVL tree's height staying logarithmic. Prefix search runs 2,000 queries over n titles.</li>
+      </ul>
     </div>
-  </form>
-</dialog>
+  </section>
 
-<dialog id="export-modal" closedby="any" aria-labelledby="ex-title">
-  <div class="modal-body">
-    <h2 id="ex-title">Export data</h2>
-    <p class="hint">Downloads show the data as it is right now. CSV files open in Excel or Google Sheets.</p>
-    <ul class="exports">
-      <li><a href="/api/export/students.csv" download data-needs-server><span><b>Students</b><span>Each student with this term's courses, waitlists, passed courses and plan</span></span><em>CSV</em></a></li>
-      <li><a href="/api/export/courses.csv" download data-needs-server><span><b>Courses</b><span>The catalog with seats, meeting times and prerequisites</span></span><em>CSV</em></a></li>
-      <li><a href="/api/export/registrations.csv" download data-needs-server><span><b>Registrations</b><span>One row for each student and course</span></span><em>CSV</em></a></li>
-      <li><a href="/api/export/courseflow.json" download data-needs-server><span><b>Everything</b><span>Courses, students and the activity log, for another program</span></span><em>JSON</em></a></li>
-      <li><button type="button" id="btn-print" data-print><span><b>Semester plan</b><span id="print-who">Pick a student first</span></span><em>Print or PDF</em></button></li>
-    </ul>
-    <div class="modal-foot"><button class="btn" data-close>Close</button></div>
-  </div>
-</dialog>
-
-<dialog id="confirm-modal" role="alertdialog" closedby="any" aria-labelledby="confirm-title" aria-describedby="confirm-text">
-  <div class="modal-body">
-    <h2 id="confirm-title">Confirm</h2>
-    <p id="confirm-text"></p>
-    <div class="modal-foot">
-      <button class="btn btn-quiet" id="confirm-no">Keep</button>
-      <button class="btn btn-danger" id="confirm-yes">Confirm</button>
+  <section class="lp-section" id="built" aria-labelledby="built-title">
+    <div class="lp-wrap">
+      <h2 id="built-title">How it is built</h2>
+      <dl class="lp-facts">
+        <div><dt>Language</dt><dd>C11 with only the C and POSIX standard libraries</dd></div>
+        <div><dt>Interface</dt><dd>HTML, CSS and JavaScript, no build step, nothing loaded from the network</dd></div>
+        <div><dt>Tests</dt><dd>Unit tests, AddressSanitizer and UBSan runs, and an end-to-end API script</dd></div>
+        <div><dt>Run it</dt><dd><code>make run</code>, then open port 8110</dd></div>
+      </dl>
+      <div class="lp-end">
+        <a class="btn btn-primary" href="app.html">Open CourseFlow</a>
+      </div>
     </div>
-  </div>
-</dialog>
+  </section>
+</main>
 
-<dialog id="help-modal" closedby="any" aria-labelledby="help-title">
-  <div class="modal-body">
-    <h2 id="help-title">Keyboard shortcuts</h2>
-    <dl class="keys">
-      <dt><kbd>1</kbd> to <kbd>5</kbd></dt><dd>Overview, Students, Catalog, Curriculum, Benchmark</dd>
-      <dt><kbd>N</kbd></dt><dd>Add a student (or a course on Catalog)</dd>
-      <dt><kbd>P</kbd></dt><dd>Semester plan</dd>
-      <dt><kbd>R</kbd></dt><dd>Register for a course</dd>
-      <dt><kbd>A</kbd></dt><dd>Plan all remaining courses</dd>
-      <dt><kbd>J</kbd> / <kbd>K</kbd></dt><dd>Next or previous student or course</dd>
-      <dt><kbd>/</kbd></dt><dd>Search</dd>
-      <dt><kbd>E</kbd></dt><dd>Export data</dd>
-      <dt><kbd>U</kbd></dt><dd>Undo the last curriculum change</dd>
-      <dt><kbd>T</kbd></dt><dd>Switch theme</dd>
-      <dt><kbd>Esc</kbd></dt><dd>Close</dd>
-    </dl>
-    <div class="modal-foot"><button class="btn" data-close>Close</button></div>
-  </div>
-</dialog>
-
-<div class="toasts" id="toasts" aria-live="polite"></div>
-<div id="print-sheet" aria-hidden="true"></div>
-<script src="motion.js"></script>
-<script src="app.js"></script>
+<footer class="lp-foot"><div class="lp-wrap">CourseFlow · a Data Structures lab project</div></footer>
 </body>
 </html>
